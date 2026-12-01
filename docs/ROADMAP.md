@@ -15,8 +15,8 @@ tracker** — tick items as they land, per the rules in [`README.md`](README.md)
 | 1 | Robustness & observability | 5 | 5 | **Done** |
 | 2 | Consolidation & cleanup | 7 | 6 | **In progress — REF-10 added by AUD-05** |
 | 3 | Test coverage | 4 | 3 | **In progress — TST-04 left** |
-| 4 | Release & ecosystem | 5 | 4 | **In progress — REL-04 left** |
-| — | **Total** | **31** | **27** | |
+| 4 | Release & ecosystem | 5 | 5 | **Done** |
+| — | **Total** | **31** | **28** | |
 
 Effort: **S** ≤ 1 h · **M** ≈ half day · **L** ≥ 1 day.
 
@@ -944,7 +944,7 @@ entry in the same commit as the version bump.
 
 ### REL-04 · Ship a texture variant instead of painting over the Move icon — **S**
 
-- [ ] **Status** — todo
+- [x] **Status** — done (1.21.1-1.9.2)
 
 **Problem.** `TinyRedstoneLinkConfigScreen#renderBg` fills a rectangle over the Move glyph baked
 into the shared overlay texture.
@@ -952,6 +952,19 @@ into the shared overlay texture.
 **Change.** Add a `redstone_link_no_move.png` variant and use it for the Tiny screen.
 
 **Acceptance.** No `graphics.fill` covering UI artwork remains.
+
+**Delivered.** `textures/redstone_link_no_move.png`, generated from `redstone_link.png` by painting
+the Move glyph out with the surrounding background colour (198,198,198 — the same `#C6C6C6` the
+old fill used). The glyph occupied exactly the 18x18 rect the fill covered, so the variant is
+pixel-identical to what the fill produced; verified by diffing the two images: 0 pixels changed
+outside that rect, and the rect is uniform in the variant. 3.7 KB → 1.2 KB as a bonus, because
+flat regions compress.
+
+`TinyRedstoneLinkConfigScreen` points at the variant and its `renderBg` override is gone. The
+remaining `graphics.fill` calls all *draw* something (the toggle widget's track and knob, a hover
+highlight) rather than covering artwork.
+
+**Acceptance.** → Satisfied.
 
 ---
 

@@ -21,7 +21,7 @@ import net.minecraft.world.item.ItemStack;
 public class TinyRedstoneLinkConfigScreen extends AbstractLinkConfigScreen<TinyRedstoneLinkMenu> {
 
     private static final ResourceLocation OVERLAY_TEXTURE =
-            ResourceLocation.parse("createredstonelinkgui:textures/redstone_link.png");
+            ResourceLocation.parse("createredstonelinkgui:textures/redstone_link_no_move.png");
 
     public TinyRedstoneLinkConfigScreen(TinyRedstoneLinkMenu menu, Inventory playerInv, Component title) {
         super(menu, playerInv, title);
@@ -59,24 +59,12 @@ public class TinyRedstoneLinkConfigScreen extends AbstractLinkConfigScreen<TinyR
     }
 
     /**
-     * Override renderBg to cover the Move icon baked into the overlay texture.
-     * The Move button is at (contentLeft + 10, contentTop + 63) — we fill it with
-     * the same background color as the overlay to visually hide it.
+     * No {@code renderBg} override: this screen uses {@code redstone_link_no_move.png}, a variant
+     * of the shared overlay with the Move glyph painted out. The old override filled an 18x18
+     * rectangle over the button every frame to hide a texture that was baked in - drawing a
+     * rectangle over UI artwork is a symptom, not a fix. The glyph occupied exactly the rect the
+     * fill covered, so the variant is pixel-identical to what the fill produced.
      */
-    @Override
-    protected void renderBg(GuiGraphics graphics, float partialTick, int mouseX, int mouseY) {
-        super.renderBg(graphics, partialTick, mouseX, mouseY);
-
-        int x = (this.width - this.imageWidth) / 2;
-        int y = (this.height - this.imageHeight) / 2;
-        int contentLeft = x + (this.imageWidth - OVERLAY_WIDTH) / 2 + 3;
-        int contentTop = y + CONTENT_TOP_OFFSET;
-
-        // Cover the Move icon area — matches the overlay background color #C6C6C6
-        int moveX = contentLeft + 10;
-        int moveY = contentTop + 63;
-        graphics.fill(moveX, moveY, moveX + ICON_SIZE, moveY + ICON_SIZE, 0xFFC6C6C6);
-    }
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
