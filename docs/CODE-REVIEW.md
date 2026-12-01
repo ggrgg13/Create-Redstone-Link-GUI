@@ -205,4 +205,40 @@ the duplication counts are all direct observations of the source as it stands.
 **One finding is explicitly unconfirmed at runtime:** the P0 preset-synchronisation defect
 (`BUG-01`) is inferred from static reading. It is very likely correct, but "likely" is not
 "verified" — `AUD-05` owns reproducing it, and the review should be amended if it does not
-reproduce.
+reproduce. **Follow-up:** it has now been re-read; see A-02 for the correction.
+
+### A-02 — BUG-01's mechanism was wrong, its conclusion was right
+
+*Added 1.21.1-1.9.2, replacing the "unconfirmed at runtime" note in A-01 for this item.*
+
+The P0 finding said: *"Copy writes only on the server; `toTagList`/`fromTagList` are never
+called. Copy→Paste cannot round-trip in a session."* The second sentence is **false**.
+
+Traced: `CopyToPresetPayload#handleServer` → `FrequencyPresetHelper#copyFromLink` writes
+`FrequencyPresetData.get(player)` on the server, and `PasteFromPresetPayload#handleServer` →
+`FrequencyPresetHelper#pasteToLink` reads the same server-side attachment through
+`ClipboardCloneable`. The data path is intact; a Copy followed by a Paste does move the
+frequencies.
+
+The actual defect is the **client's replica**:
+
+- the attachment is registered with `.serialize(...).copyOnDeath()` and no `.sync(...)`, so the
+  client holds an independent, empty copy;
+- `FrequencyPresetPanel#refreshPasteCache` derives each Paste button's enabled state from
+  `presetData.getStack(row, …)` — the client copy.
+
+So after a server-side Copy the client still sees an empty row, Paste stays disabled, and the
+copied row never renders. A server→client sync packet is still the right fix, but the acceptance
+criterion must be *"Paste becomes clickable immediately after Copy"* (a UI-gate assertion), not
+*"frequencies round-trip"* (which already works).
+
+Two smaller observations found while tracing, neither P0:
+
+- `getAsTag` always writes both `First` and `Last`, so the `if (presetTag.isEmpty()) return;`
+  guards in both paste handlers can never fire — dead code.
+- `FrequencyPresetHelper` tests `be instanceof BlockEntity` where `be` is already a
+  `BlockEntity`, and `smartBE instanceof ClipboardCloneable` after a cast that already proved it;
+  both conditions are tautological except for the `smartBE` type check.
+
+`FrequencyPresetDataTest` in the new unit suite now covers the tag round-trip directly, so the
+next change to the copy/paste path has something to fail against.

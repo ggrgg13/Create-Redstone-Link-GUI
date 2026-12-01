@@ -175,3 +175,17 @@
 | # | Action | Expected Result |
 |---|--------|-----------------|
 | N1 | Run the mod **without** Create Utilities installed. | Redstone Link features work normally. Void Link features are absent. No crash or error. |
+
+---
+
+## O — Permissions (SEC-01)
+
+The spectator and adventure-mode rows are covered automatically by
+`LinkPermissionGameTests`; what remains manual is anything that needs a real protected region.
+
+| # | Action | Expected Result |
+|---|--------|-----------------|
+| O1 | Set yourself to **Spectator**, then try to open a link GUI and set a frequency. | Nothing happens — no GUI, no frequency change. |
+| O2 | Set yourself to **Adventure** mode (`/gamemode adventure`) and try to set a frequency or move a link. | Nothing happens. |
+| O3 | On a server with **spawn protection** (`spawn-protection=16`), as a non-op, try to move a link inside spawn. | The move is rejected. This is the `Level#mayInteract` path, which a gametest cannot simulate. |
+| O4 | As a normal survival/creative player outside protected regions. | Everything works exactly as before — the guard must not break normal use. |

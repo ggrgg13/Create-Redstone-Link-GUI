@@ -62,6 +62,12 @@ public record RedstoneLinkMovePayload(BlockPos sourcePos, BlockPos targetPos, Di
 
             if (!level.isLoaded(targetPos)) return;
 
+            // A move removes a block from the source and places one at the target, so both
+            // positions need permission — checking only the source would let a player delete a
+            // link into (or out of) a protected region.
+            if (!PayloadGuards.canEdit(player, sourcePos)) return;
+            if (!PayloadGuards.canEdit(player, targetPos)) return;
+
             BlockEntity sourceBE = level.getBlockEntity(sourcePos);
             if (sourceBE == null) return;
 

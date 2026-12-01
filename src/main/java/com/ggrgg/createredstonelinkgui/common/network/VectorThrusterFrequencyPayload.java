@@ -36,7 +36,8 @@ public record VectorThrusterFrequencyPayload(BlockPos pos, ItemStack selectedIte
             Level level = player.level();
             BlockPos pos = payload.pos();
 
-            if (player.distanceToSqr(pos.getX(), pos.getY(), pos.getZ()) > 64.0) return;
+            if (!PayloadGuards.withinReach(player, pos)) return;
+            if (!PayloadGuards.canEdit(player, pos)) return;
 
             if (!VectorThrusterHelper.isLoaded()) return;
 

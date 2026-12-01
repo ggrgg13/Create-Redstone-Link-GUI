@@ -60,7 +60,8 @@ public record TinyLinkScreenSwapPayload(BlockPos pos, int cellIndex, boolean tra
             if (pos.equals(BlockPos.ZERO)) return;
 
             // Distance check
-            if (player.distanceToSqr(pos.getX(), pos.getY(), pos.getZ()) > 64.0) return;
+            if (!PayloadGuards.withinReach(player, pos)) return;
+            if (!PayloadGuards.canEdit(player, pos)) return;
 
             // Determine frequencies — try cell fallback if both are empty
             final ItemStack finalFreq1;

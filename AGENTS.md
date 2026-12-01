@@ -98,6 +98,12 @@ Traps, all of which cost time to rediscover:
   test body runs. Use `TestPlayers.serverPlayerAt(...)`, which builds a `ServerPlayer` directly.
 - **A freshly placed redstone link has no `LinkBehaviour` until it ticks.** `thenIdle(2)` after
   `setBlock` is not padding; `RedstoneLinkBlockEntity#tick` creates the behaviour on the first tick.
+- **A hand-built `ServerPlayer` needs a connection before you change its game mode.**
+  `ServerPlayer#setGameMode` sends a packet, and `ServerPlayerGameMode#changeGameModeForPlayer`
+  builds a player-info packet that reads `player.connection.latency()`. `TestPlayers` wires a
+  throwaway `EmbeddedChannel` connection for this reason.
+- **A negative test proves nothing until you have seen it fail.** For permission and validation
+  tests specifically, remove the check once and confirm the test goes red before believing it.
 - **Gametests run on the server thread**, so a handler's `context.enqueueWork(...)` can be run
   inline by a fake `IPayloadContext`; see `FakePayloadContext`.
 - Payload codecs are transport and accept any int. Validation lives in `handleServer`, so test it
@@ -217,6 +223,11 @@ only acceptable for the expected "optional mod is not installed" case. Never use
 
 ## Conventions
 
+- **Every new payload handler calls `PayloadGuards`.** `withinReach` + `canEdit` for anything that
+  touches a block, `notSpectator` for handlers that only write the sender's own attachment. These
+  features perform no vanilla block interaction, so nothing — permissions, spawn protection,
+  protection mods — is checked for free. A handler without the guard is a security bug, not a
+  style issue. See ROADMAP SEC-01.
 - **Text:** all user-facing strings go through `Component.translatable(...)` with keys under
   `gui.createredstonelinkgui.*` / `container.createredstonelinkgui.*`, and must be added to
   **both** `en_us.json` and `zh_cn.json`.

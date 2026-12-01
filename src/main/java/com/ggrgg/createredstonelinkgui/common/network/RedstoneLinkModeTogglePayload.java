@@ -32,7 +32,8 @@ public record RedstoneLinkModeTogglePayload(BlockPos pos) implements CustomPacke
             BlockPos pos = payload.pos();
 
             // Verification check: Stop packets sent via malicious clients across distances
-            if (player.distanceToSqr(pos.getX(), pos.getY(), pos.getZ()) > 64.0) return;
+            if (!PayloadGuards.withinReach(player, pos)) return;
+            if (!PayloadGuards.canEdit(player, pos)) return;
 
             var state = level.getBlockState(pos);
             if (state.getBlock() instanceof RedstoneLinkBlock linkBlock) {

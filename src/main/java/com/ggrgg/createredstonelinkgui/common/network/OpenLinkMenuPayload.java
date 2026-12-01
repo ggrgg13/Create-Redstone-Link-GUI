@@ -42,7 +42,10 @@ public record OpenLinkMenuPayload(BlockPos pos, String sideKey) implements Custo
             String sideKey = payload.sideKey();
 
             // Distance check — same as other payloads
-            if (player.distanceToSqr(pos.getX(), pos.getY(), pos.getZ()) > 64.0) return;
+            if (!PayloadGuards.withinReach(player, pos)) return;
+            // Opening a menu is a read of server state, but it still must respect permissions:
+            // a spectator or adventure-mode player should not be given a menu they cannot use.
+            if (!PayloadGuards.canEdit(player, pos)) return;
 
             var be = level.getBlockEntity(pos);
             if (be == null) return;

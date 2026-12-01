@@ -44,7 +44,8 @@ public record TinyLinkFreqUpdatePayload(BlockPos pos, int cellIndex, boolean tra
             Level level = player.level();
             BlockPos pos = payload.pos();
 
-            if (player.distanceToSqr(pos.getX(), pos.getY(), pos.getZ()) > 64.0) return;
+            if (!PayloadGuards.withinReach(player, pos)) return;
+            if (!PayloadGuards.canEdit(player, pos)) return;
 
             Object cell = TinyRedstoneCreateCompatibility.findCell(level, pos, payload.cellIndex());
             if (cell == null) return;

@@ -35,6 +35,10 @@ public record PresetSlotUpdatePayload(int presetIndex, int slotIndex, ItemStack 
     public static void handleServer(PresetSlotUpdatePayload payload, IPayloadContext context) {
         context.enqueueWork(() -> {
             ServerPlayer player = (ServerPlayer) context.player();
+            // No block is involved — this writes only the sender's own attachment — so the
+            // distance and world-permission checks do not apply. A spectator still must not be
+            // able to mutate server-side player data.
+            if (!PayloadGuards.notSpectator(player)) return;
             FrequencyPresetData data = FrequencyPresetData.get(player);
             data.setStack(payload.presetIndex, payload.slotIndex, payload.stack);
         });

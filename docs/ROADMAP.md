@@ -10,13 +10,13 @@ tracker** — tick items as they land, per the rules in [`README.md`](README.md)
 
 | Phase | Theme | Items | Done | Status |
 |---|---|---|---|---|
-| 0 | Correctness & safety | 5 | 0 | **Open — do first** |
+| 0 | Correctness & safety | 5 | 1 | **Open — in progress** |
 | 0.5 | Audit inherited assumptions | 5 | 0 | **Open — start alongside Phase 0** |
 | 1 | Robustness & observability | 5 | 0 | Blocked on Phase 0 |
 | 2 | Consolidation & cleanup | 6 | 0 | Blocked on Phase 1 |
 | 3 | Test coverage | 4 | 2 | **In progress — headless tier landed** |
 | 4 | Release & ecosystem | 5 | 1 | Backlog |
-| — | **Total** | **30** | **3** | |
+| — | **Total** | **30** | **4** | |
 
 Effort: **S** ≤ 1 h · **M** ≈ half day · **L** ≥ 1 day.
 
@@ -42,7 +42,7 @@ Ship-blockers. Nothing here is a refactor; each item is a small, verifiable chan
 
 ### SEC-01 · Add permission gates to every payload handler — **S**
 
-- [ ] **Status** — todo
+- [x] **Status** — done (1.21.1-1.9.2)
 
 **Problem.** All 11 handlers only check `distanceToSqr(...) > 64.0`. No `mayInteract`,
 `mayBuild` or `isSpectator` check exists anywhere in the tree. A spectator or adventure-mode
@@ -66,9 +66,26 @@ Apply to: `RedstoneLinkFrequencyPayload`, `RedstoneLinkModeTogglePayload`,
 `PresetSlotUpdatePayload` writes only the sender's own attachment — exempt from the block
 check, but still reject spectators.
 
-**Acceptance.** In adventure mode, and as a spectator, every one of these actions is a no-op;
-in creative/survival as a normal player nothing changes. Verified in a dev client against a
-dedicated server.
+**Delivered.** `common.network.PayloadGuards` with `withinReach`, `canEdit`, `canActOn` and
+`notSpectator`; every handler now calls it. Two decisions worth recording:
+
+- The reach constant (`MAX_INTERACT_DISTANCE_SQR = 64.0`, i.e. 8 blocks) replaced eight copies of
+  the inline literal. The arithmetic was kept byte-identical, so this is not a behaviour change.
+- `RedstoneLinkMovePayload` checks **both** positions. A move deletes a block at the source and
+  places one at the target, so guarding only the source would let a player drag a link out of, or
+  into, a protected region.
+
+**Acceptance.** ~~Verified in a dev client against a dedicated server.~~ Ten gametests in
+`LinkPermissionGameTests`: spectator and adventure-mode variants for frequency writes, mode
+toggles, moves, and preset writes, each paired with a positive control proving the same payload
+still works for a survival player. **Falsification check:** removing the `canEdit` call from
+`RedstoneLinkFrequencyPayload` makes `spectatorCannotSetFrequency` and
+`adventurePlayerCannotSetFrequency` fail, so the tests are not passing vacuously.
+
+What remains manual — `Level#mayInteract` returning false (spawn protection / a protection mod
+implementing it) cannot be simulated in a gametest level, since there is nothing there to deny
+interaction. The guard honours it by construction (one call site), but a real server is still the
+only proof.
 
 ---
 
@@ -94,9 +111,17 @@ limitation is stated in `README.md` and gated behind `MOVE_RANGE = 0`-style disa
 
 - [ ] **Status** — todo
 
-**Problem.** There is no server→client packet in the mod. The panel renders from the client
-attachment; Copy writes only on the server; `FrequencyPresetData#toTagList` / `#fromTagList`
-exist for sync and are never called. Copy→Paste cannot round-trip in a session.
+**Problem.** There is no server→client packet in the mod, and the preset attachment is registered
+without `.sync(...)`. The panel renders from the **client's** attachment; Copy writes the
+**server's**. `FrequencyPresetData#toTagList` / `#fromTagList` exist for sync and are never called.
+
+> **Corrected 1.21.1-1.9.2 (was: "Copy→Paste cannot round-trip in a session").** The server-side
+> round-trip does work — `CopyToPresetPayload` writes and `PasteFromPresetPayload` reads the same
+> `FrequencyPresetData.get(player)` through `ClipboardCloneable`. What breaks is one layer up:
+> `FrequencyPresetPanel#refreshPasteCache` enables Paste from `presetData.getStack(row, …)` on the
+> client, which the server's Copy never reaches, so **the Paste button stays disabled and the row
+> never renders**. The defect is a stale client replica, not a broken data path. See
+> `CODE-REVIEW.md` amendment A-02.
 
 **Change.** Add `PresetSyncPayload` (server→client, `toTagList`-shaped) registered with
 `registrar.playToClient(...)` in `CreateRedstoneLinkGUI#registerPackets`. Send it after every
@@ -268,6 +293,17 @@ easy to get wrong if a sync path exists that static reading missed.
 Phase 0 items depend on it. (2) Check whether an attachment's absence of `.sync(...)` is truly
 the only sync mechanism available in this NeoForge version. (3) Verify that adding a client
 import to a `common/` class actually breaks `runServer`, rather than assuming it.
+
+**Progress.**
+- (1) **Answered by reading, no client needed**, recorded as `CODE-REVIEW.md` A-02: the
+  server-side round-trip works; the defect is the never-synced client replica, which leaves the
+  Paste button disabled. `BUG-01` stands, with a corrected mechanism and a UI-level acceptance
+  criterion.
+- (2) Partially answered: the attachment registration has no `.sync(...)`, and
+  `toTagList`/`fromTagList` exist unused, which is consistent with a manual sync being the
+  intended path. Whether NeoForge 21.1.219 offers auto-sync for player attachments is still
+  unchecked.
+- (3) Not started.
 
 **Acceptance.** `BUG-01` confirmed or downgraded with evidence; `AGENTS.md` and
 `CODE-REVIEW.md` amended accordingly; any convention that survived is marked verified, and any
@@ -662,6 +698,10 @@ into the shared overlay texture.
 | — | `TestProcedure` B8 (`CLONE` is ignored) was false; fixed rather than documented | Vanilla `AbstractContainerMenu#clicked` handles `CLONE` **without** consulting `mayPickup`, so creative middle-click copied the ghost frequency item onto the cursor at full stack size — a phantom item from a display-only slot. `AbstractLinkMenu` now rejects `CLONE` for ghost slots only; player-inventory slots keep vanilla behaviour. |
 | — | `PresetSlotUpdatePayload`'s `slotIndex` was unvalidated; `setStack` folded anything non-zero into slot 1 | `slotIndex = 2` from a client overwrote the preset's "Last" frequency. Now rejected. Same class of defect as the `CLONE` one: an untrusted value reaching a ghost slot. |
 | — | A scripted client harness (TST-04) considered but deferred | Three of the four "needs a real client" tiers turned out to be server-side. The remaining GUI tier is worth automating, but only after the headless tier is green and in CI. |
+| — | One shared `PayloadGuards` rather than per-handler checks | Eight copies of `distanceToSqr(...) > 64.0` had already drifted into slightly different shapes, and a permission rule that lives in eight places will diverge again. The reach literal became `MAX_INTERACT_DISTANCE_SQR` with identical arithmetic, so no behaviour changed. |
+| — | The move payload checks **both** source and target | A move removes one block and places another. Guarding only the source would let a player delete a link from a protected region or plant one inside it. |
+| — | `PresetSlotUpdatePayload` gated by `notSpectator` only | It writes nothing but the sender's own attachment, so reach and world permissions are meaningless — but a spectator still must not mutate server-side player data. |
+| — | Negative tests are checked by falsification, not just by passing | Every permission gametest is paired with a positive control, and the guard was deliberately removed once to confirm the two frequency tests then fail. A passing negative test proves nothing on its own. |
 
 ## Open questions
 
