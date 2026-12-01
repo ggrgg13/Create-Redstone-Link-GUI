@@ -1,5 +1,7 @@
 package com.ggrgg.createredstonelinkgui.common;
 
+import com.ggrgg.createredstonelinkgui.CreateRedstoneLinkGUI;
+
 import net.minecraft.core.Position;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
@@ -27,7 +29,14 @@ public class SableHelper {
             instance = instField.get(null);
             // Uses Position interface (implemented by Vec3) as per the official guide
             distanceSqMethod = companionClass.getMethod("distanceSquaredWithSubLevels", Level.class, Position.class, Position.class);
-        } catch (Throwable ignored) {}
+        } catch (ClassNotFoundException absent) {
+            CreateRedstoneLinkGUI.LOGGER.debug(
+                "[Sable] SableCompanion not installed; sublevel-aware distance disabled");
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            CreateRedstoneLinkGUI.LOGGER.warn(
+                "[Sable] SableCompanion is installed but its API did not resolve - sublevel-aware"
+                    + " distance disabled, falling back to plain Euclidean ({})", e.toString());
+        }
     }
 
     /**
@@ -40,7 +49,10 @@ public class SableHelper {
         if (instance == null) return a.distanceToSqr(b);
         try {
             return (double) distanceSqMethod.invoke(instance, level, a, b);
-        } catch (Throwable ignored) {}
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            CreateRedstoneLinkGUI.LOGGER.warn(
+                "[Sable] sublevel distance failed, falling back to Euclidean: {}", e.toString());
+        }
         return a.distanceToSqr(b);
     }
 }

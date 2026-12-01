@@ -1,5 +1,6 @@
 package com.ggrgg.createredstonelinkgui.compat.propulsion;
 
+import com.ggrgg.createredstonelinkgui.CreateRedstoneLinkGUI;
 import com.simibubi.create.foundation.blockEntity.behaviour.BehaviourType;
 import com.simibubi.create.foundation.blockEntity.behaviour.BlockEntityBehaviour;
 
@@ -68,7 +69,14 @@ public class VectorThrusterHelper {
             METHOD_getStack = freqClass.getMethod("getStack");
 
             loaded = true;
-        } catch (Throwable ignored) {
+        } catch (ClassNotFoundException absent) {
+            CreateRedstoneLinkGUI.LOGGER.debug(
+                "[VectorThruster] Create: Propulsion Simulated not installed; vector-thruster support disabled");
+            loaded = false;
+        } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
+            CreateRedstoneLinkGUI.LOGGER.warn(
+                "[VectorThruster] Create: Propulsion Simulated is installed but its API did not resolve -"
+                    + " vector-thruster frequency support disabled ({})", e.toString());
             loaded = false;
         }
     }

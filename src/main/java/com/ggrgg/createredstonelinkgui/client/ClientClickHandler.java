@@ -31,6 +31,11 @@ public class ClientClickHandler {
         if (!event.isUseItem()) return;
         // If another handler (e.g., move handler) already canceled this, don't interfere
         if (event.isCanceled()) return;
+        // While relocating, a right-click is the "commit the move" gesture. Both handlers sit on
+        // InputEvent.InteractionKeyMappingTriggered at default priority, so relying on their
+        // registration order would let one right-click both commit a move and open a GUI
+        // (BUG-04). Bail out explicitly instead.
+        if (RedstoneLinkMoveHandler.isActive()) return;
 
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || mc.level == null) return;

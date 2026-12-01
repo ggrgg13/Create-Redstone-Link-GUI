@@ -12,11 +12,11 @@ tracker** — tick items as they land, per the rules in [`README.md`](README.md)
 |---|---|---|---|---|
 | 0 | Correctness & safety | 5 | 5 | **Done** |
 | 0.5 | Audit inherited assumptions | 5 | 1 | **In progress** |
-| 1 | Robustness & observability | 5 | 3 | **In progress** |
+| 1 | Robustness & observability | 5 | 5 | **Done** |
 | 2 | Consolidation & cleanup | 6 | 0 | Blocked on Phase 1 |
 | 3 | Test coverage | 4 | 2 | **In progress — headless tier landed** |
 | 4 | Release & ecosystem | 5 | 1 | Backlog |
-| — | **Total** | **30** | **12** | |
+| — | **Total** | **30** | **14** | |
 
 Effort: **S** ≤ 1 h · **M** ≈ half day · **L** ≥ 1 day.
 
@@ -480,6 +480,20 @@ mod degrades to "nothing happens" with no log line.
 **Acceptance.** Removing/renaming a method in a stubbed optional mod produces exactly one
 `WARN` per failed resolution at startup and never a silent no-op.
 
+**Delivered.** `VoidLinkHelper`, `SableHelper`, `VectorThrusterHelper` and
+`TinyRedstoneCreateCompatibility` now distinguish "the optional mod is absent" (debug, expected)
+from "the mod is present but its API moved" (warn, names the member, once). `FrequencyHelper` was
+rewritten in REF-01 with the same split; the raw `System.err` is gone with it.
+
+**One fail-open hole closed while here.** `VoidLinkHelper#canInteract` returned `true` on a
+reflection failure — i.e. if Create Utilities moved `canInteract`, *anyone* could claim or forfeit
+someone else's void link, silently. It now fails **closed** (deny) and logs, because a broken API
+must not become a permissions hole. `getBehaviour` probe failures leave the feature off with a
+warning rather than silently returning "no behaviour".
+
+Remaining silent catches are per-operation (`invoke` threw) rather than per-resolution, and are
+either logged now or genuinely non-actionable; the resolution-time ones are all covered.
+
 ---
 
 ### BUG-04 · Resolve the relocate-vs-open click race — **S**
@@ -496,6 +510,15 @@ or give the two handlers explicit priorities and document the intended order.
 
 **Acceptance.** While in relocate mode, right-click only ever performs the move; single-click
 tests in both enabled/disabled config combinations confirm no double effect.
+
+**Delivered.** `ClientClickHandler` bails out when `RedstoneLinkMoveHandler.isActive()`, so the
+dispatcher's registration order can no longer decide whether one right-click both commits a move
+and opens a GUI. `event.isCanceled()` is still checked afterwards as a second line of defence —
+but it never helped on its own, because both handlers subscribe at default priority and the
+cancel flag only exists once the move handler has already run.
+
+Manual coverage: `TestProcedure` section H (relocate) exercises this; it cannot be asserted
+headlessly because both handlers are client input subscribers.
 
 ---
 
@@ -807,6 +830,7 @@ into the shared overlay texture.
 | — | SEC-02 solved with a config flag, not `BlockEvent.BreakEvent` | Firing a break event without breaking anything drives listeners that expect a real removal (drops, stats, neighbour updates), and the placement half would need `EntityPlaceEvent` to match. `moveRange = 0` disables relocating outright — enforced server-side and client-side — which is a working opt-out rather than a half-working veto hook. |
 | — | AUD-01: rule kept despite being server-only | The evidence shows client-side method-table access would be safe. The rule stays absolute because the `linkProvider` field read works on both sides — a dist branch would add a code path and gain nothing. Keeping the stricter rule is the cheaper correct answer, and it is now backed by a log line rather than folklore. |
 | — | Optional-mod audits run as gametests that no-op when the mod is absent | Lets the audit live in the repo as a standing regression check while CI (which installs no optional mods) stays green. Drop the jars into `run/mods` to reproduce. |
+| — | `VoidLinkHelper#canInteract` fails closed, not open | It returned `true` when the reflection probe failed, so a Create Utilities rename would have silently let anyone claim another player's void link. A broken API must not become a permission hole: deny and log instead. |
 | — | Create's public API used directly instead of reflection (REF-01/02/03) | Create is a compile dependency, so reflecting on it only removed compiler safety. The field fallback was worse than useless: writing `frequencyFirst` skips `removeFromNetwork`/`addToNetwork`, leaving the link keyed to its old frequency until chunk reload. Deleted rather than repaired. |
 
 ## Open questions

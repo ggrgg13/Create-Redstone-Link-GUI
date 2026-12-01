@@ -1,6 +1,11 @@
 package com.ggrgg.createredstonelinkgui.common;
 
 import java.lang.reflect.Method;
+import java.util.HashSet;
+import java.util.Set;
+
+import com.ggrgg.createredstonelinkgui.CreateRedstoneLinkGUI;
+
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.item.ItemStack;
@@ -30,6 +35,9 @@ public class TinyRedstoneCreateCompatibility {
     private static Class<?> freqClass = null;
     private static Method freqOfMethod = null;
 
+    /** Problems already reported, so each one is logged exactly once. */
+    private static final Set<String> loggedProblems = new HashSet<>();
+
     // ==================== Reflection helper ====================
 
     private static Method findDeclaredMethod(Class<?> clazz, String name, Class<?>... paramTypes) {
@@ -57,8 +65,23 @@ public class TinyRedstoneCreateCompatibility {
                 freqOfMethod = freqClass.getMethod("of", ItemStack.class);
             }
             return freqOfMethod.invoke(null, item);
-        } catch (Exception e) {
+        } catch (ClassNotFoundException | NoSuchMethodException e) {
+            // Create is a required dependency, so this is not "optional mod absent" - the Create
+            // API moved and tiny-link frequencies will stop working.
+            logOnce("frequency", "[TinyCreate] Create's Frequency#of is missing - tiny-link"
+                + " frequency writes are disabled (" + e + ")");
             return null;
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            logOnce("frequencyInvoke", "[TinyCreate] building a Frequency failed - tiny-link"
+                + " frequency writes are disabled (" + e + ")");
+            return null;
+        }
+    }
+
+    /** Logs a warning the first time a given problem is seen, then stays quiet. */
+    private static void logOnce(String key, String message) {
+        if (loggedProblems.add(key)) {
+            CreateRedstoneLinkGUI.LOGGER.warn(message);
         }
     }
 
