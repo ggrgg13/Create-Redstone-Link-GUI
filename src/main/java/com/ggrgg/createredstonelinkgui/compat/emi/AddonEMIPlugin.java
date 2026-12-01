@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.function.Consumer;
 
 import com.ggrgg.createredstonelinkgui.common.frequency.FrequencySymbols;
+import com.ggrgg.createredstonelinkgui.client.screen.AbstractLinkConfigScreen;
 import com.ggrgg.createredstonelinkgui.client.screen.RedstoneLinkConfigScreen;
 import com.ggrgg.createredstonelinkgui.client.screen.TinyRedstoneLinkConfigScreen;
 import com.ggrgg.createredstonelinkgui.client.screen.VectorThrusterLinkConfigScreen;
@@ -37,22 +38,10 @@ public class AddonEMIPlugin implements EmiPlugin {
         registry.addDragDropHandler(TinyRedstoneLinkConfigScreen.class, handler);
         registry.addDragDropHandler(VectorThrusterLinkConfigScreen.class, handler);
 
-        registry.addExclusionArea(RedstoneLinkConfigScreen.class, (screen, consumer) -> {
-            addArea(screen.blockPreviewBounds, consumer);
-            addArea(screen.presetPanelBounds, consumer);
-        });
-        registry.addExclusionArea(VoidLinkConfigScreen.class, (screen, consumer) -> {
-            addArea(screen.blockPreviewBounds, consumer);
-            addArea(screen.presetPanelBounds, consumer);
-        });
-        registry.addExclusionArea(TinyRedstoneLinkConfigScreen.class, (screen, consumer) -> {
-            addArea(screen.blockPreviewBounds, consumer);
-            addArea(screen.presetPanelBounds, consumer);
-        });
-        registry.addExclusionArea(VectorThrusterLinkConfigScreen.class, (screen, consumer) -> {
-            addArea(screen.blockPreviewBounds, consumer);
-            addArea(screen.presetPanelBounds, consumer);
-        });
+        registry.addExclusionArea(RedstoneLinkConfigScreen.class, AddonEMIPlugin::addScreenAreas);
+        registry.addExclusionArea(VoidLinkConfigScreen.class, AddonEMIPlugin::addScreenAreas);
+        registry.addExclusionArea(TinyRedstoneLinkConfigScreen.class, AddonEMIPlugin::addScreenAreas);
+        registry.addExclusionArea(VectorThrusterLinkConfigScreen.class, AddonEMIPlugin::addScreenAreas);
 
         // Unhide frequency mod symbol items, ordered by the frequency mod's list
         Registry<net.minecraft.world.item.Item> itemRegistry = BuiltInRegistries.ITEM;
@@ -63,6 +52,17 @@ public class AddonEMIPlugin implements EmiPlugin {
                 registry.addEmiStack(EmiStack.of(new ItemStack(item)));
             }
         }
+    }
+
+    /**
+     * Registers the block preview and preset panel as areas EMI must not draw over.
+     *
+     * <p>One method for all four link screens; each previously had its own identical lambda, so a
+     * fifth screen meant another copy of the same two lines.
+     */
+    private static <T extends AbstractLinkConfigScreen<?>> void addScreenAreas(T screen, Consumer<Bounds> consumer) {
+        addArea(screen.blockPreviewBounds, consumer);
+        addArea(screen.presetPanelBounds, consumer);
     }
 
     private static void addArea(net.minecraft.client.renderer.Rect2i rect, Consumer<Bounds> consumer) {

@@ -13,10 +13,10 @@ tracker** — tick items as they land, per the rules in [`README.md`](README.md)
 | 0 | Correctness & safety | 5 | 5 | **Done** |
 | 0.5 | Audit inherited assumptions | 5 | 1 | **In progress** |
 | 1 | Robustness & observability | 5 | 5 | **Done** |
-| 2 | Consolidation & cleanup | 6 | 4 | **In progress** |
+| 2 | Consolidation & cleanup | 6 | 5 | **In progress** |
 | 3 | Test coverage | 4 | 2 | **In progress — headless tier landed** |
 | 4 | Release & ecosystem | 5 | 2 | Backlog |
-| — | **Total** | **30** | **19** | |
+| — | **Total** | **30** | **20** | |
 
 Effort: **S** ≤ 1 h · **M** ≈ half day · **L** ≥ 1 day.
 
@@ -576,7 +576,9 @@ click action (the redstone variant already uses the supplier pattern). Delete th
 **Change.** One generic helper that takes the screen class and reads `blockPreviewBounds` /
 `presetPanelBounds` off `AbstractLinkConfigScreen`.
 
-**Acceptance.** Adding a fifth screen type requires one registration line, not a new block.
+**Delivered.** JEI has one `linkScreenExtraAreas()` factory returning the generic handler; EMI has one `addScreenAreas(T, Consumer<Bounds>)` referenced by all four registrations. Both read `blockPreviewBounds` / `presetPanelBounds` off `AbstractLinkConfigScreen`, so a fifth screen is one registration line.`r
+`r
+**Acceptance.** Adding a fifth screen type requires one registration line, not a new block. → Satisfied.
 
 ---
 

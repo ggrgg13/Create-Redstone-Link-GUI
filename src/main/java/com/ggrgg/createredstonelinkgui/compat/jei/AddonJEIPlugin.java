@@ -48,42 +48,29 @@ public class AddonJEIPlugin implements IModPlugin {
         registration.addGhostIngredientHandler(TinyRedstoneLinkConfigScreen.class, new TinyRedstoneLinkGhostHandler());
         registration.addGhostIngredientHandler(VectorThrusterLinkConfigScreen.class, new VectorThrusterLinkGhostHandler());
 
-        registration.addGenericGuiContainerHandler(RedstoneLinkConfigScreen.class, new IGuiContainerHandler<RedstoneLinkConfigScreen>() {
+        registration.addGenericGuiContainerHandler(RedstoneLinkConfigScreen.class, linkScreenExtraAreas());
+        registration.addGenericGuiContainerHandler(VoidLinkConfigScreen.class, linkScreenExtraAreas());
+        registration.addGenericGuiContainerHandler(TinyRedstoneLinkConfigScreen.class, linkScreenExtraAreas());
+        registration.addGenericGuiContainerHandler(VectorThrusterLinkConfigScreen.class, linkScreenExtraAreas());
+    }
+
+    /**
+     * The extra screen regions JEI must not draw over: the block preview and the preset panel.
+     *
+     * <p>One factory for all four link screens. Each previously carried its own anonymous
+     * {@code IGuiContainerHandler} with the same two lines, so adding a fifth screen meant copying
+     * a block rather than adding a registration.
+     */
+    private static <T extends AbstractLinkConfigScreen<?>> IGuiContainerHandler<T> linkScreenExtraAreas() {
+        return new IGuiContainerHandler<>() {
             @Override
-            public List<Rect2i> getGuiExtraAreas(RedstoneLinkConfigScreen screen) {
-                List<Rect2i> areas = new ArrayList<>();
+            public List<Rect2i> getGuiExtraAreas(T screen) {
+                List<Rect2i> areas = new ArrayList<>(2);
                 if (screen.blockPreviewBounds != null) areas.add(screen.blockPreviewBounds);
                 if (screen.presetPanelBounds != null) areas.add(screen.presetPanelBounds);
                 return areas;
             }
-        });
-        registration.addGenericGuiContainerHandler(VoidLinkConfigScreen.class, new IGuiContainerHandler<VoidLinkConfigScreen>() {
-            @Override
-            public List<Rect2i> getGuiExtraAreas(VoidLinkConfigScreen screen) {
-                List<Rect2i> areas = new ArrayList<>();
-                if (screen.blockPreviewBounds != null) areas.add(screen.blockPreviewBounds);
-                if (screen.presetPanelBounds != null) areas.add(screen.presetPanelBounds);
-                return areas;
-            }
-        });
-        registration.addGenericGuiContainerHandler(TinyRedstoneLinkConfigScreen.class, new IGuiContainerHandler<TinyRedstoneLinkConfigScreen>() {
-            @Override
-            public List<Rect2i> getGuiExtraAreas(TinyRedstoneLinkConfigScreen screen) {
-                List<Rect2i> areas = new ArrayList<>();
-                if (screen.blockPreviewBounds != null) areas.add(screen.blockPreviewBounds);
-                if (screen.presetPanelBounds != null) areas.add(screen.presetPanelBounds);
-                return areas;
-            }
-        });
-        registration.addGenericGuiContainerHandler(VectorThrusterLinkConfigScreen.class, new IGuiContainerHandler<VectorThrusterLinkConfigScreen>() {
-            @Override
-            public List<Rect2i> getGuiExtraAreas(VectorThrusterLinkConfigScreen screen) {
-                List<Rect2i> areas = new ArrayList<>();
-                if (screen.blockPreviewBounds != null) areas.add(screen.blockPreviewBounds);
-                if (screen.presetPanelBounds != null) areas.add(screen.presetPanelBounds);
-                return areas;
-            }
-        });
+        };
     }
 
     @Override
