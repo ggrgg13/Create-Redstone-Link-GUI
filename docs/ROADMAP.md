@@ -15,7 +15,7 @@ tracker** — tick items as they land, per the rules in [`README.md`](README.md)
 | 1 | Robustness & observability | 5 | 5 | **Done** |
 | 2 | Consolidation & cleanup | 6 | 6 | **Done** |
 | 3 | Test coverage | 4 | 3 | **In progress — TST-04 left** |
-| 4 | Release & ecosystem | 5 | 3 | Backlog |
+| 4 | Release & ecosystem | 5 | 3 | **In progress — REL-04/05 left** |
 | — | **Total** | **30** | **24** | |
 
 Effort: **S** ≤ 1 h · **M** ≈ half day · **L** ≥ 1 day.
@@ -490,7 +490,7 @@ the redundant `sendBlockUpdated` from the payload handlers that already go throu
 
 ### POL-01 · Make optional-integration failures observable — **M**
 
-- [ ] **Status** — todo
+- [x] **Status** — done (1.21.1-1.9.2)
 
 **Problem.** 44 swallowed `catch (Exception|Throwable ignored) {}` blocks plus one raw
 `System.err.println` where a proper `LOGGER` already exists. A breaking update in any optional
@@ -525,7 +525,7 @@ either logged now or genuinely non-actionable; the resolution-time ones are all 
 
 ### BUG-04 · Resolve the relocate-vs-open click race — **S**
 
-- [ ] **Status** — todo
+- [x] **Status** — done (1.21.1-1.9.2)
 
 **Problem.** `ClientClickHandler` does not check `RedstoneLinkMoveHandler.isActive()`, while
 the other subscriber does. Both listen to `InputEvent.InteractionKeyMappingTriggered` at
@@ -581,7 +581,7 @@ work, so this also removes a second literal 2). EMI has no equivalent loop.
 
 ### REF-05 · One toggle widget instead of two — **S**
 
-- [ ] **Status** — todo
+- [x] **Status** — done (1.21.1-1.9.2)
 
 **Problem.** `RedstoneLinkToggleWidget` and a private copy inside `TinyRedstoneLinkConfigScreen`
 are ~110 lines each, differing only in the state source and the click action.
@@ -597,7 +597,7 @@ click action (the redstone variant already uses the supplier pattern). Delete th
 
 ### REF-06 · Collapse the IDE-integration boilerplate — **S**
 
-- [ ] **Status** — todo
+- [x] **Status** — done (1.21.1-1.9.2)
 
 **Problem.** Four anonymous `IGuiContainerHandler<…>` bodies in JEI and four near-identical
 `addExclusionArea` lambdas in EMI repeat the same two lines.
@@ -613,7 +613,7 @@ click action (the redstone variant already uses the supplier pattern). Delete th
 
 ### REF-07 · Move preset layout constants behind a shared class — **M**
 
-- [ ] **Status** — todo
+- [x] **Status** — done (1.21.1-1.9.2)
 
 **Problem.** `AbstractLinkMenu` restates `FrequencyPresetPanel` layout values (`-65`, `52`,
 `26`, `31`) with a "MUST MATCH" comment. The comment's reasoning is correct — common code
@@ -641,7 +641,7 @@ render. → Satisfied for the offsets; the values themselves are unchanged, so n
 
 ### REF-08 · Generic reflective invoke helper — **S**
 
-- [ ] **Status** — todo
+- [x] **Status** — done (1.21.1-1.9.2)
 
 **Problem.** `TinyLinkScreenHandler` contains four near-identical recursive reflection
 helpers (`callMethod`, `callIntMethod`, `callBooleanMethod`, `callStackMethod`).
@@ -758,7 +758,7 @@ end to end — see TST-04 and SEC-02.
 
 ### TST-03 · Convert `TestProcedure.md` into the tracked verification record — **S**
 
-- [ ] **Status** — todo
+- [x] **Status** — done (1.21.1-1.9.2)
 
 **Problem.** The manual procedure lives at repo root and is not tied to roadmap items.
 
@@ -828,7 +828,7 @@ could load Create before this change.**
 
 ### REL-02 · Make JEI testable in dev — **S**
 
-- [ ] **Status** — todo
+- [x] **Status** — done (1.21.1-1.9.2)
 
 **Problem.** JEI is `compileOnly` with no `localRuntime`, while EMI gets `runtimeOnly`. The JEI
 plugin cannot be exercised in a dev client — plausibly why the JEI and EMI code was written twice.
@@ -847,7 +847,7 @@ ghost-ingredient handler working — is `TestProcedure` J1/J2 and needs a client
 
 ### REL-03 · Fix the changelog — **S**
 
-- [ ] **Status** — todo
+- [x] **Status** — done (1.21.1-1.9.2)
 
 **Problem.** Two `1.21.1-1.9.1` headings and no `1.21.1-1.9.2` entry, while the build ships 1.9.2.
 
