@@ -84,9 +84,9 @@ commit and the classes this mod pulls from it. Read upstream source there before
 signature — it is the ground truth that `references/api/` notes and memory are checked against.
 
 Two traps: reference clones **go stale** when a version in `gradle.properties` changes (a stale
-clone makes you write code against a signature that no longer exists), and `git` on this machine
-needs `-c http.sslBackend=openssl` because the Windows schannel backend fails with
-`SEC_E_NO_CREDENTIALS`.
+clone makes you write code against a signature that no longer exists), and a repository that is
+not in `_references/` will tempt you into guessing its API. Add it to the script and the doc
+instead.
 
 ## Version matrix
 

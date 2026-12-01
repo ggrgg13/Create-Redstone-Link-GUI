@@ -10,8 +10,10 @@ set -euo pipefail
 
 export GIT_TERMINAL_PROMPT=0
 
-# Git's Windows TLS backend can fail with SEC_E_NO_CREDENTIALS; harmless elsewhere.
-GIT_TLS=(-c http.sslBackend=openssl)
+# Ordinary git invocation. In a restricted sandbox the Windows TLS backend can fail
+# with "AcquireCredentialsHandle failed: SEC_E_NO_CREDENTIALS"; if that happens, retry
+# with the OpenSSL backend by setting: GIT_TLS=(-c http.sslBackend=openssl)
+GIT_TLS=()
 
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 repo_root="$(dirname "$script_dir")"
@@ -24,6 +26,7 @@ sources=(
   "Ponder|https://github.com/Creators-of-Create/Ponder|mc1.21.1/dev|43a97d70d04de90896d42939a4306aab88c3a185"
   "Flywheel|https://github.com/Engine-Room/Flywheel|1.21.1/dev|b6181168d8669210eb22ab094b000dae244da704"
   "Registrate|https://github.com/tterrag1098/Registrate|1.21.1/dev|80807a93c679acb5e99cc34e0950e6f1976ac984"
+  "create_connected|https://github.com/hlysine/create_connected|main|741c951e7207db902ea18c83af9aa75870a2d833"
   "Create-Utilities-NeoForge|https://github.com/SmartStreamLabs/Create-Utilities-Unofficial-Port-|main|bfb684509f9d7504471580c56491a12dfdb1fa58"
   "create-utilities-original|https://github.com/Duqueeee/create-utilities|forge-1.20.1|71a619866634347c370a093a0dfb33f3c023c072"
   "TinyCreate|https://github.com/DFined/TinyCreate|release-1.21.1|aa84a64a15efaee677e58c7bb55ed15667615d65"

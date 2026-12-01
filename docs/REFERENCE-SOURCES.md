@@ -28,6 +28,7 @@ runtime · **Tooling** = needed to write or understand the integration.
 | [Ponder](https://github.com/Creators-of-Create/Ponder) | Required (via Create) | `mc1.21.1/dev` | `43a97d7` | 2026-11-14 | 1.9 MB |
 | [Flywheel](https://github.com/Engine-Room/Flywheel) | Required (via Create) | `1.21.1/dev` | `b618116` | 2026-11-02 | 4.4 MB |
 | [Registrate](https://github.com/tterrag1098/Registrate) | Tooling | `1.21.1/dev` | `80807a9` | 2026-06-12 | 0.7 MB |
+| [create_connected](https://github.com/hlysine/create_connected) | Optional | `main` | `741c951` | — | 14.5 MB |
 | [Create-Utilities-NeoForge](https://github.com/SmartStreamLabs/Create-Utilities-Unofficial-Port-) | Optional | `main` | `bfb6845` | 2026-04-01 | 0.9 MB |
 | [create-utilities-original](https://github.com/Duqueeee/create-utilities) | Optional (reference) | `forge-1.20.1` | `71a6198` | 2025-06-27 | 0.9 MB |
 | [TinyCreate](https://github.com/DFined/TinyCreate) | Optional | `release-1.21.1` | `aa84a64` | 2026-06-28 | 0.3 MB |
@@ -42,7 +43,8 @@ runtime · **Tooling** = needed to write or understand the integration.
 
 Branches were chosen to match the versions pinned in [`gradle.properties`](../gradle.properties):
 Create `6.0.10-280`, Flywheel `1.0.6`, Ponder `1.0.82`, Registrate `MC1.21-1.3.0+67`, JEI
-`19.21.0.247`, EMI `1.1.22+1.21.1`.
+`19.21.0.247`, EMI `1.1.22+1.21.1`. Create: Connected and the other optional addons are soft
+integrations with no pinned version in this project, so they track their current 1.21.1 branch.
 
 ## Fetching the sources
 
@@ -66,25 +68,26 @@ code. To pin the exact commits in the table above:
 pwsh ./scripts/fetch-reference-sources.ps1 -PinExact
 ```
 
-**Verification status.** The PowerShell script was executed in this workspace: it resolves
-`_references/` correctly, skips existing clones, and clones on a clean target. The `bash`
-variant is provided for non-Windows machines but **has not been executed here** — the sandbox on
-this host cannot run MSYS `bash.exe` (`couldn't create signal pipe, Win32 error 5`). Treat the
-`.sh` as untested until someone runs it on Linux/macOS.
+**Verification status.** Both scripts were executed in this workspace against a clean target
+directory and cloned all 16 repositories successfully; the PowerShell script was also run with
+`-PinExact`, which left every clone detached at the recorded commit
+(`sable-companion@652ecf0`, `create_connected@741c951`, `Create@37ea4af`, …). The skip path is
+idempotent — a second run reports `SKIP` for everything already present.
 
 **About pinning.** At the time of writing every pinned commit *is* the current branch tip, so
 `-PinExact` is a no-op today; it exists so that later runs can reproduce this exact state after
 the branches move on. Note that `git fetch origin <sha>` is rejected by many servers
 (`not our ref`), so the scripts fetch the SHA shallowly first and fall back to deepening the
-branch to 500 commits before checking out. Only the deepen-then-checkout path could be
-validated here.
+branch to 500 commits before checking out.
 
-### TLS troubleshooting
+### Network notes
 
-On this machine Git's default Windows TLS backend (schannel) fails with
-`AcquireCredentialsHandle failed: SEC_E_NO_CREDENTIALS`. The scripts therefore pass
-`-c http.sslBackend=openssl` to every git invocation. If clones fail with a credential or
-certificate error, that flag is the fix:
+Plain `git` and `curl` work normally here; no TLS override is needed. The scripts previously
+passed `-c http.sslBackend=openssl` because clones were failing with
+`AcquireCredentialsHandle failed: SEC_E_NO_CREDENTIALS`. That was an artifact of a restricted
+file-access sandbox, not a property of this machine — under normal permissions the Windows
+schannel backend works and the override has been removed. If you ever see that error again, you
+are probably in a similarly restricted environment; re-adding the flag works around it:
 
 ```bash
 git -c http.sslBackend=openssl clone --depth 1 <url> <dir>
@@ -132,6 +135,27 @@ repo to clone; `net.createmod.catnip.*` lives under `Ponder/`.
 `dev.engine_room.flywheel.lib.model.baked.PartialModel` is used by the block preview path.
 `PartialModel.of(...)` takes a model `ResourceLocation` — see how the `simulated` throttle-lever
 partial models are resolved in `BlockPreviewRenderer`.
+
+### Registrate — `_references/Registrate`
+
+Build-time only: `com.tterrag.registrate:Registrate` in `build.gradle` exists because Create
+needs it transitively. This project never calls Registrate directly, so read it only to
+understand how Create registers its content.
+
+### create_connected — `_references/create_connected`
+
+Create: Connected's **linked transmitter** blocks (`linked_lever`, `linked_analog_lever`,
+`linked_throttle_lever`, `linked_*_button`). There is no compile dependency — the compat is a
+soft one, and [`BlockPreviewRenderer`](../src/main/java/com/ggrgg/createredstonelinkgui/client/screen/BlockPreviewRenderer.java)
+matches these blocks purely by registry id string (`create_connected:linked_*`).
+
+Read `com.hlysine.create_connected.content.linkedtransmitter`:
+`LinkedAnalogLeverBlockEntity`, `LinkedThrottleLeverBlock` / `LinkedThrottleLeverBlockEntity`, and
+their renderers. `LinkedThrottleLeverBlockEntity extends ThrottleLeverBlockEntity` — which is
+why the preview code resolves `getState()` reflectively rather than by type: the block entity is
+not part of any compile-visible API.
+
+Branch is `main`, which tracks the 1.21.1 line (releases are tagged `1.3.x-mc1.21.1`).
 
 ### Create-Utilities-NeoForge — `_references/Create-Utilities-NeoForge`
 
@@ -215,7 +239,6 @@ Paths differ from most repos: JEI keeps its API under `Common/src/api/java/`, EM
 |---|---|---|
 | **NeoForge** | Very large; sources are already generated locally | `Create-Redstone-Link-GUI/build/moddev/artifacts/neoforge-21.1.1-sources.jar` after any `./gradlew` run. Decompile/extract that instead of cloning. |
 | **Minecraft** | Not distributable, and NeoForm already decompiles it | same `build/moddev/artifacts/` directory |
-| **Create: Connected** | No public repository was found for the 1.21.1 line (`rbasamoyai/CreateConnected` and `Create-Connected` both 404 as of this writing) | `BlockPreviewRenderer` only matches its block ids by string (`create_connected:linked_*`), so source access is not required. If the repo reappears, add it to the script and this table. |
 | **Catnip** | Ships inside Ponder (see above) | `_references/Ponder` |
 
 ## Refreshing

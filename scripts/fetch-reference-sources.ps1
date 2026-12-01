@@ -27,8 +27,10 @@ param(
 $ErrorActionPreference = 'Stop'
 $env:GIT_TERMINAL_PROMPT = '0'
 
-# Git's Windows TLS backend can fail with SEC_E_NO_CREDENTIALS on this machine.
-$GitTls = @('-c', 'http.sslBackend=openssl')
+# Ordinary git invocation. In a restricted sandbox the Windows TLS backend can fail
+# with "AcquireCredentialsHandle failed: SEC_E_NO_CREDENTIALS"; if that happens, retry
+# with the OpenSSL backend instead: set $GitArgs = @('-c', 'http.sslBackend=openssl').
+$GitArgs = @()
 
 if (-not $TargetDir) {
     $repoRoot = Split-Path $PSScriptRoot -Parent
@@ -41,6 +43,7 @@ $Sources = @(
     @{ n = 'Ponder';                       u = 'https://github.com/Creators-of-Create/Ponder';                       b = 'mc1.21.1/dev';  c = '43a97d70d04de90896d42939a4306aab88c3a185' }
     @{ n = 'Flywheel';                     u = 'https://github.com/Engine-Room/Flywheel';                            b = '1.21.1/dev';    c = 'b6181168d8669210eb22ab094b000dae244da704' }
     @{ n = 'Registrate';                   u = 'https://github.com/tterrag1098/Registrate';                          b = '1.21.1/dev';    c = '80807a93c679acb5e99cc34e0950e6f1976ac984' }
+    @{ n = 'create_connected';             u = 'https://github.com/hlysine/create_connected';                        b = 'main';          c = '741c951e7207db902ea18c83af9aa75870a2d833' }
     @{ n = 'Create-Utilities-NeoForge';    u = 'https://github.com/SmartStreamLabs/Create-Utilities-Unofficial-Port-'; b = 'main';        c = 'bfb684509f9d7504471580c56491a12dfdb1fa58' }
     @{ n = 'create-utilities-original';    u = 'https://github.com/Duqueeee/create-utilities';                       b = 'forge-1.20.1';  c = '71a619866634347c370a093a0dfb33f3c023c072' }
     @{ n = 'TinyCreate';                   u = 'https://github.com/DFined/TinyCreate';                               b = 'release-1.21.1'; c = 'aa84a64a15efaee677e58c7bb55ed15667615d65' }
@@ -67,7 +70,7 @@ foreach ($s in $Sources) {
     }
 
     Write-Host ("CLONE {0,-30} {1} @ {2}" -f $s.n, $s.b, $s.u)
-    & git @GitTls clone --depth 1 --single-branch -b $s.b $s.u $dest 2>&1 | Out-Null
+    & git @GitArgs clone --depth 1 --single-branch -b $s.b $s.u $dest 2>&1 | Out-Null
 
     if ($LASTEXITCODE -ne 0) {
         Write-Warning "  failed: $($s.n)"
