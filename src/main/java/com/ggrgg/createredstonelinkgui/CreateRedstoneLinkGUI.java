@@ -18,6 +18,7 @@ import com.ggrgg.createredstonelinkgui.common.network.CopyToPresetPayload;
 import com.ggrgg.createredstonelinkgui.common.network.OpenLinkMenuPayload;
 import com.ggrgg.createredstonelinkgui.common.network.PasteFromPresetPayload;
 import com.ggrgg.createredstonelinkgui.common.network.PresetSlotUpdatePayload;
+import com.ggrgg.createredstonelinkgui.common.network.PresetSyncPayload;
 import com.ggrgg.createredstonelinkgui.common.network.RedstoneLinkFrequencyPayload;
 import com.ggrgg.createredstonelinkgui.common.network.RedstoneLinkModeTogglePayload;
 import com.ggrgg.createredstonelinkgui.common.network.RedstoneLinkMovePayload;
@@ -132,6 +133,12 @@ public class CreateRedstoneLinkGUI {
                 VectorThrusterFrequencyPayload.TYPE,
                 VectorThrusterFrequencyPayload.CODEC,
                 VectorThrusterFrequencyPayload::handleServer
+        );
+        // The only server -> client packet: keeps the preset panel's copy authoritative.
+        registrar.playToClient(
+                PresetSyncPayload.TYPE,
+                PresetSyncPayload.CODEC,
+                PresetSyncPayload::handleClient
         );
     }
 

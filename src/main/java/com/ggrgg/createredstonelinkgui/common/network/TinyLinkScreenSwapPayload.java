@@ -89,6 +89,9 @@ public record TinyLinkScreenSwapPayload(BlockPos pos, int cellIndex, boolean tra
             final boolean fTransmitter = payload.transmitter();
 
             // Open our menu directly — no closeContainer() call to avoid race condition
+            // The panel renders the presets from the client copy, so seed it before the screen
+            // exists.
+            PresetSyncPayload.send(player);
             player.openMenu(new SimpleMenuProvider(
                 (id, inv, p) -> new TinyRedstoneLinkMenu(id, inv, pos, fCellIndex, fTransmitter, freqs),
                 net.minecraft.network.chat.Component.translatable("container.createredstonelinkgui.redstone_link_menu")

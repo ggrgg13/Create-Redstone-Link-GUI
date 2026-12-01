@@ -41,6 +41,9 @@ public record PresetSlotUpdatePayload(int presetIndex, int slotIndex, ItemStack 
             if (!PayloadGuards.notSpectator(player)) return;
             FrequencyPresetData data = FrequencyPresetData.get(player);
             data.setStack(payload.presetIndex, payload.slotIndex, payload.stack);
+            // Echo the authoritative state back so the panel's copy cannot drift from the
+            // server's, e.g. when the server rejects an out-of-range slot index.
+            PresetSyncPayload.send(player);
         });
     }
 }

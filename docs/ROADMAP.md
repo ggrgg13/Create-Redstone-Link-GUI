@@ -10,13 +10,13 @@ tracker** — tick items as they land, per the rules in [`README.md`](README.md)
 
 | Phase | Theme | Items | Done | Status |
 |---|---|---|---|---|
-| 0 | Correctness & safety | 5 | 3 | **Open — 2 left** |
+| 0 | Correctness & safety | 5 | 4 | **Open — SEC-02 left** |
 | 0.5 | Audit inherited assumptions | 5 | 0 | **Open — start alongside Phase 0** |
 | 1 | Robustness & observability | 5 | 0 | Blocked on Phase 0 |
 | 2 | Consolidation & cleanup | 6 | 0 | Blocked on Phase 1 |
 | 3 | Test coverage | 4 | 2 | **In progress — headless tier landed** |
 | 4 | Release & ecosystem | 5 | 1 | Backlog |
-| — | **Total** | **30** | **6** | |
+| — | **Total** | **30** | **7** | |
 
 Effort: **S** ≤ 1 h · **M** ≈ half day · **L** ≥ 1 day.
 
@@ -109,7 +109,7 @@ limitation is stated in `README.md` and gated behind `MOVE_RANGE = 0`-style disa
 
 ### BUG-01 · Sync presets from server to client — **M**
 
-- [ ] **Status** — todo
+- [x] **Status** — done (1.21.1-1.9.2)
 
 **Problem.** There is no server→client packet in the mod, and the preset attachment is registered
 without `.sync(...)`. The panel renders from the **client's** attachment; Copy writes the
@@ -129,8 +129,32 @@ server-side preset mutation: `CopyToPresetPayload`, `PasteFromPresetPayload`,
 `PresetSlotUpdatePayload`, and on menu open (`OpenLinkMenuPayload`, `TinyLinkScreenSwapPayload`)
 so a freshly opened GUI shows authoritative state. Apply via `fromTagList` on the client.
 
-**Acceptance.** Copy on row 1 immediately enables Paste on row 1 without closing the GUI;
-presets survive a re-login; two clients see each other's presets change after a Copy.
+**Delivered.** `common.network.PresetSyncPayload`, registered `playToClient`, sent from all five
+sites listed above. Three deviations from the plan, each deliberate:
+
+- The body is the attachment's own `serializeNBT` form, not the clipboard-shaped `toTagList`.
+  It is the canonical representation, it round-trips through methods `FrequencyPresetDataTest`
+  already covers, and it needs no conversion on either side. `toTagList` remains for the
+  clipboard bridge.
+- `send` is guarded on `player.connection.hasChannel(TYPE)`. NeoForge throws when a custom payload
+  is sent to a connection that never negotiated it, so guarding is the idiomatic way to ship an
+  optional server→client payload: a client without the channel gets no preset sync instead of
+  crashing the server.
+- The payload is split into `create` / `applyTo` / `send` so the whole data path is reachable
+  without a live connection — see the coverage note below.
+
+**Acceptance.** Copy on row 1 immediately enables Paste on row 1 without closing the GUI; presets
+survive a re-login; two clients see each other's presets change after a Copy.
+
+**Coverage.** Three gametests in `PresetSyncGameTests` drive the real path end to end: a handler
+mutates the server attachment, `create` builds the body, the body is encoded and decoded through
+the payload codec, and `applyTo` writes it into a second player standing in for the client — one
+of those tests asserts the receiver's copy is empty *before* the sync, which is the bug in one
+line. `PayloadCodecTest` round-trips the payload itself. Not covered: the
+`PacketDistributor.sendToPlayer` hop (a gametest connection never negotiates a payload set — the
+same constraint that makes Create's own packet throw in a gametest) and "the button becomes
+clickable", which is `refreshPasteCache` reading the field the test above populates. Both are
+`TestProcedure` rows until TST-04.
 
 ---
 
@@ -730,6 +754,9 @@ into the shared overlay texture.
 | — | BUG-02 reclassified from "throws" to "latent" | Create's redstone link extends `WrenchableDirectionalBlock`, which adds `FACING`, so the gauge path cannot currently produce the bad state. The fix landed anyway — it is three lines and makes the failure unrepresentable for optional-mod blocks — but the review's claim that the path *would* throw was not proven and is corrected rather than inherited. |
 | — | One `sameFace` predicate shared by server and client | The same-surface rule was written twice, and the client copy decides which highlight colour the player sees. Two copies would let the preview promise a move the server then rejects. |
 | — | `removed()` made the sole owner of the SymbolPicker reopen packet | The pick path called the same callback as the dismissal path, so one pick could send two open-menu packets. Closing via `setScreen(null)` routes both cases through `removed()` exactly once. |
+| — | Preset sync body is `serializeNBT`, not `toTagList` | `toTagList` produces the clipboard shape (`First`/`Last` per row), which would need re-converting on the client. `serializeNBT` is the attachment's own form and is already round-trip-tested. The plan named `toTagList`; this is a deliberate substitution. |
+| — | `PresetSyncPayload.send` is guarded on `hasChannel` | NeoForge throws when a custom payload is sent to a connection that never negotiated it. Guards are the documented way to ship an optional server→client payload, so a client without the channel loses sync rather than crashing the server. |
+| — | Preset sync split into `create` / `applyTo` / `send` | Only `send` needs a live connection. Splitting lets a gametest drive the whole data path — mutate, build, encode/decode, apply — which is otherwise untestable without a client. |
 
 ## Open questions
 

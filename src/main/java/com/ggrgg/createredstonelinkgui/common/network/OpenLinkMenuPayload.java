@@ -47,6 +47,11 @@ public record OpenLinkMenuPayload(BlockPos pos, String sideKey) implements Custo
             // a spectator or adventure-mode player should not be given a menu they cannot use.
             if (!PayloadGuards.canEdit(player, pos)) return;
 
+            // Push the authoritative presets before the panel can render. Sent here rather than
+            // per-branch so a future menu path cannot forget it; a failed open costs one small
+            // packet.
+            PresetSyncPayload.send(player);
+
             var be = level.getBlockEntity(pos);
             if (be == null) return;
 

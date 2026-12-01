@@ -96,7 +96,12 @@ public record PasteFromPresetPayload(BlockPos pos, int presetIndex, int cellInde
                 }
             } else {
                 // Regular LinkBehaviour path (existing behaviour)
-                FrequencyPresetHelper.pasteToLink(player, payload.pos, payload.presetIndex);
+                if (FrequencyPresetHelper.pasteToLink(player, payload.pos, payload.presetIndex)) {
+                    // Paste does not change the stored presets, but keeping the client's copy
+                    // fresh here costs one small packet and removes a whole class of "the panel
+                    // shows something else" reports.
+                    PresetSyncPayload.send(player);
+                }
             }
         });
     }

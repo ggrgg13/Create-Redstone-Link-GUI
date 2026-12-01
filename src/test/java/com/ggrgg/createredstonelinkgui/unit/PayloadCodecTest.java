@@ -9,6 +9,7 @@ import com.ggrgg.createredstonelinkgui.common.network.CopyToPresetPayload;
 import com.ggrgg.createredstonelinkgui.common.network.OpenLinkMenuPayload;
 import com.ggrgg.createredstonelinkgui.common.network.PasteFromPresetPayload;
 import com.ggrgg.createredstonelinkgui.common.network.PresetSlotUpdatePayload;
+import com.ggrgg.createredstonelinkgui.common.network.PresetSyncPayload;
 import com.ggrgg.createredstonelinkgui.common.network.RedstoneLinkFrequencyPayload;
 import com.ggrgg.createredstonelinkgui.common.network.RedstoneLinkModeTogglePayload;
 import com.ggrgg.createredstonelinkgui.common.network.RedstoneLinkMovePayload;
@@ -16,12 +17,14 @@ import com.ggrgg.createredstonelinkgui.common.network.TinyLinkFreqUpdatePayload;
 import com.ggrgg.createredstonelinkgui.common.network.TinyLinkScreenSwapPayload;
 import com.ggrgg.createredstonelinkgui.common.network.VectorThrusterFrequencyPayload;
 import com.ggrgg.createredstonelinkgui.common.network.VoidLinkClaimPayload;
+import com.ggrgg.createredstonelinkgui.common.preset.FrequencyPresetData;
 
 import io.netty.buffer.Unpooled;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
@@ -30,6 +33,7 @@ import net.minecraft.world.item.Items;
 import net.neoforged.neoforge.network.connection.ConnectionType;
 
 import org.junit.jupiter.api.Test;
+
 
 /**
  * Round-trips every payload codec and checks the wire format is exactly as wide as the codec
@@ -212,6 +216,7 @@ class PayloadCodecTest {
             OpenLinkMenuPayload.TYPE,
             PasteFromPresetPayload.TYPE,
             PresetSlotUpdatePayload.TYPE,
+            PresetSyncPayload.TYPE,
             RedstoneLinkFrequencyPayload.TYPE,
             RedstoneLinkModeTogglePayload.TYPE,
             RedstoneLinkMovePayload.TYPE,
@@ -220,11 +225,30 @@ class PayloadCodecTest {
             VectorThrusterFrequencyPayload.TYPE,
             VoidLinkClaimPayload.TYPE);
 
-        assertEquals(11, types.size(), "payload count changed — update this list and the docs");
-        assertEquals(11, types.stream().map(CustomPacketPayload.Type::id).distinct().count(),
+        assertEquals(12, types.size(), "payload count changed — update this list and the docs");
+        assertEquals(12, types.stream().map(CustomPacketPayload.Type::id).distinct().count(),
             "duplicate payload id — one of these packets can never be received");
         for (CustomPacketPayload.Type<?> type : types) {
             assertEquals("createredstonelinkgui", type.id().getNamespace());
         }
+    }
+
+    @Test
+    void presetSyncPayloadRoundTripsTheWholeAttachment() {
+        FrequencyPresetData data = new FrequencyPresetData();
+        data.setStack(0, 0, redstone());
+        data.setStack(3, 1, new ItemStack(Items.STONE));
+        CompoundTag body = data.serializeNBT(REGISTRIES);
+
+        PresetSyncPayload decoded = roundTrip(PresetSyncPayload.CODEC, new PresetSyncPayload(body));
+
+        FrequencyPresetData restored = new FrequencyPresetData();
+        restored.deserializeNBT(REGISTRIES, decoded.presets());
+
+        assertTrue(ItemStack.matches(redstone(), restored.getStack(0, 0)),
+            "first row did not survive the sync payload");
+        assertTrue(ItemStack.matches(new ItemStack(Items.STONE), restored.getStack(3, 1)),
+            "last row did not survive the sync payload");
+        assertTrue(restored.getStack(1, 0).isEmpty(), "untouched rows must stay empty");
     }
 }

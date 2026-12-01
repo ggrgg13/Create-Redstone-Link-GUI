@@ -72,6 +72,8 @@
 | D3 | Try to **Paste** from an empty preset row. | Paste button is **disabled** (not clickable). |
 | D4 | Try to **Copy** when both frequency slots are empty. | Copy button is **disabled**. |
 | D5 | Copy frequencies from a Redstone Link to a preset. Paste them into a **Void Link**. | Frequencies apply to the Void Link (cross-type paste). |
+| D6 | Copy to a preset row, then **without closing the GUI** click Paste on that row. | Paste is already clickable and applies the row — the server now pushes presets to the client on every change (BUG-01). |
+| D7 | Copy to a row, close the GUI, relog, reopen a link. | The preset row still shows the saved frequencies. |
 
 ---
 

@@ -65,6 +65,7 @@ public record CopyToPresetPayload(BlockPos pos, int presetIndex, int cellIndex, 
                 com.ggrgg.createredstonelinkgui.common.preset.FrequencyPresetData data =
                     com.ggrgg.createredstonelinkgui.common.preset.FrequencyPresetData.get(player);
                 data.setFromTag(payload.presetIndex(), tag, level.registryAccess());
+                PresetSyncPayload.send(player);
                 return;
             }
 
@@ -84,9 +85,12 @@ public record CopyToPresetPayload(BlockPos pos, int presetIndex, int cellIndex, 
                 tag.put("Last", freq2.saveOptional(level.registryAccess()));
 
                 data.setFromTag(payload.presetIndex(), tag, level.registryAccess());
+                PresetSyncPayload.send(player);
             } else {
                 // Regular LinkBehaviour path (existing behaviour)
-                FrequencyPresetHelper.copyFromLink(player, payload.pos, payload.presetIndex);
+                if (FrequencyPresetHelper.copyFromLink(player, payload.pos, payload.presetIndex)) {
+                    PresetSyncPayload.send(player);
+                }
             }
         });
     }

@@ -2,6 +2,7 @@
 
 # Unreleased
 
+- Presets now sync from the server to your client: Copy immediately enables Paste on that row, and presets show up when you reopen the link GUI
 - Spectators and adventure-mode players can no longer set frequencies, toggle link modes, move links or write presets
 - Moving a gauge-attached block to a different surface is now refused instead of throwing
 - The symbol picker now closes as soon as a symbol is picked, and sends one reopen request rather than two
