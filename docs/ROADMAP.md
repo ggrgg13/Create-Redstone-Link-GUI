@@ -12,11 +12,11 @@ tracker** — tick items as they land, per the rules in [`README.md`](README.md)
 |---|---|---|---|---|
 | 0 | Correctness & safety | 5 | 5 | **Done** |
 | 0.5 | Audit inherited assumptions | 5 | 1 | **In progress** |
-| 1 | Robustness & observability | 5 | 0 | Blocked on Phase 0 |
+| 1 | Robustness & observability | 5 | 3 | **In progress** |
 | 2 | Consolidation & cleanup | 6 | 0 | Blocked on Phase 1 |
 | 3 | Test coverage | 4 | 2 | **In progress — headless tier landed** |
 | 4 | Release & ecosystem | 5 | 1 | Backlog |
-| — | **Total** | **30** | **9** | |
+| — | **Total** | **30** | **12** | |
 
 Effort: **S** ≤ 1 h · **M** ≈ half day · **L** ≥ 1 day.
 
@@ -401,7 +401,7 @@ that did not is deleted rather than left as folklore.
 
 ### REF-01 · Replace Create reflection with the typed public API — **M**
 
-- [ ] **Status** — todo
+- [x] **Status** — done (1.21.1-1.9.2)
 
 **Problem.** Create is a `required` dependency. `LinkBehaviour#setFrequency(boolean, ItemStack)`,
 `notifySignalChange()` and `Frequency#getStack()` are all **public** (verified against Create
@@ -418,11 +418,17 @@ Utilities), `VectorRedstoneLinkBehaviour` (CPS), TinyCreate internals, Sable com
 calls; frequency changes still re-key the network correctly (test: change frequency, confirm
 signal stops on the old key).
 
+**Delivered.** Reads go through `LinkBehaviour#getNetworkKey()` (`Couple<Frequency>`, then
+`Frequency#getStack`), writes through `#setFrequency`. No `LinkBehaviour` reflection remains;
+reflection is now confined to `VoidLinkBehaviour`. The existing frequency gametests — write,
+spectator rejection, adventure rejection, preset copy — run against this path and pass, so the
+typed API is exercised rather than assumed.
+
 ---
 
 ### REF-02 · Delete or make correct the `setFrequency` field fallback — **S**
 
-- [ ] **Status** — todo
+- [x] **Status** — done (1.21.1-1.9.2)
 
 **Problem.** The fallback assigns `frequencyFirst` / `frequencyLast` directly and calls
 `notifySignalChange()`, skipping Create's `removeFromNetwork` / `addToNetwork` bookkeeping. If
@@ -432,13 +438,15 @@ reload, silently.
 **Change.** After REF-01 there is no reason for a fallback on `LinkBehaviour` — delete it.
 If a fallback is kept for optional behaviours, replicate the full sequence or fail loudly.
 
-**Acceptance.** No code path can leave the network registry keyed to a stale frequency.
+**Delivered.** The field fallback is gone for Create and for the optional void path. When `VoidLinkBehaviour#setFrequency` cannot be resolved the write is skipped and logged at WARN, rather than half-applied.
+
+**Acceptance.** No code path can leave the network registry keyed to a stale frequency. → Satisfied.
 
 ---
 
 ### REF-03 · Remove the duplicate network churn on frequency change — **S**
 
-- [ ] **Status** — todo
+- [x] **Status** — done (1.21.1-1.9.2)
 
 **Problem.** The success path calls `setFrequency` *and* `notifySignalIfLink`, so
 `updateNetworkOf` runs twice; the payload handler then also calls `be.setChanged()` and
@@ -447,7 +455,9 @@ If a fallback is kept for optional behaviours, replicate the full sequence or fa
 **Change.** Call `setFrequency` once, drop `notifySignalIfLink` for the Create path, and drop
 the redundant `sendBlockUpdated` from the payload handlers that already go through it.
 
-**Acceptance.** One network update per frequency change; behaviour unchanged in game.
+**Delivered.** `notifySignalIfLink` is deleted (`setFrequency` already does the network re-keying) and the redundant `sendBlockUpdated` is gone from the Create branch of `RedstoneLinkFrequencyPayload`. `be.setChanged()` stays: `setFrequency` does not mark the block entity dirty, so persistence needs it.
+
+**Acceptance.** One network update per frequency change; behaviour unchanged in game. → Satisfied.
 
 ---
 
@@ -797,6 +807,7 @@ into the shared overlay texture.
 | — | SEC-02 solved with a config flag, not `BlockEvent.BreakEvent` | Firing a break event without breaking anything drives listeners that expect a real removal (drops, stats, neighbour updates), and the placement half would need `EntityPlaceEvent` to match. `moveRange = 0` disables relocating outright — enforced server-side and client-side — which is a working opt-out rather than a half-working veto hook. |
 | — | AUD-01: rule kept despite being server-only | The evidence shows client-side method-table access would be safe. The rule stays absolute because the `linkProvider` field read works on both sides — a dist branch would add a code path and gain nothing. Keeping the stricter rule is the cheaper correct answer, and it is now backed by a log line rather than folklore. |
 | — | Optional-mod audits run as gametests that no-op when the mod is absent | Lets the audit live in the repo as a standing regression check while CI (which installs no optional mods) stays green. Drop the jars into `run/mods` to reproduce. |
+| — | Create's public API used directly instead of reflection (REF-01/02/03) | Create is a compile dependency, so reflecting on it only removed compiler safety. The field fallback was worse than useless: writing `frequencyFirst` skips `removeFromNetwork`/`addToNetwork`, leaving the link keyed to its old frequency until chunk reload. Deleted rather than repaired. |
 
 ## Open questions
 

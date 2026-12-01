@@ -44,9 +44,11 @@ public record RedstoneLinkFrequencyPayload(BlockPos pos, ItemStack selectedItem,
             if (be != null) {
                 LinkBehaviour behaviour = BlockEntityBehaviour.get(be, LinkBehaviour.TYPE);
                 if (behaviour != null) {
+                    // LinkBehaviour#setFrequency already re-keys the network and calls sendData(),
+                    // so only the dirty flag is ours to set. Sending a block update here as well
+                    // would be a second sync of the same change.
                     FrequencyHelper.applyFrequencyChangeDirect(behaviour, payload.slotIndex() == 0, payload.selectedItem());
                     be.setChanged();
-                    level.sendBlockUpdated(pos, be.getBlockState(), be.getBlockState(), 3);
                 } else {
                     // Try VoidLinkBehaviour (Create Utilities)
                     Object vlb = com.ggrgg.createredstonelinkgui.common.VoidLinkHelper.getBehaviour(level, pos);

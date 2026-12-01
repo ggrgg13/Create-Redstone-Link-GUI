@@ -3,198 +3,184 @@ package com.ggrgg.createredstonelinkgui.common.menu;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 
+import com.ggrgg.createredstonelinkgui.CreateRedstoneLinkGUI;
 import com.simibubi.create.content.redstone.link.LinkBehaviour;
+import com.simibubi.create.content.redstone.link.RedstoneLinkNetworkHandler.Frequency;
 
+import net.createmod.catnip.data.Couple;
 import net.minecraft.world.item.ItemStack;
 
 /**
- * Unified reflection helper for both Create's LinkBehaviour and Create Utilities'
- * VoidLinkBehaviour. Eliminates duplicated reflection code between RedstoneLinkMenu
- * and VoidLinkMenu (and network handlers).
- * 
- * <p>Both reflection sets are initialized lazily on first use. Although LinkBehaviour
- * is a hard dependency of this mod, lazy init is preferred for consistency, better
- * debuggability (stack traces lead to the call site), and to avoid class loading
- * order issues in complex modded environments. The per-call overhead of a single
- * boolean check is negligible.
+ * Reads and writes link frequencies for both Create's {@link LinkBehaviour} and Create Utilities'
+ * {@code VoidLinkBehaviour}.
+ *
+ * <p><b>Create is a required dependency and is used through its public API</b> — {@code
+ * setFrequency}, {@code getNetworkKey} and {@code Frequency#getStack} are all public, so reflecting
+ * on them bought nothing and cost the safety the compiler normally provides (REF-01). Reflection
+ * remains only for {@code VoidLinkBehaviour}, which genuinely cannot be a compile dependency.
+ *
+ * <p>There is deliberately <b>no field-mutation fallback</b> (REF-02). Writing {@code
+ * frequencyFirst} / {@code frequencyLast} directly skips Create's {@code removeFromNetwork} /
+ * {@code addToNetwork} bookkeeping, which leaves the link transmitting on its old key until the
+ * chunk reloads — a silent wrong-frequency bug, strictly worse than the feature not working. When
+ * an optional API is missing the failure is logged once and the feature stays off.
  */
 public class FrequencyHelper {
 
-    // ==================== LinkBehaviour (Create) Reflection ====================
+    private static final String VOID_LINK_BEHAVIOUR_CLASS =
+        "me.duquee.createutilities.blocks.voidtypes.VoidLinkBehaviour";
 
-    private static boolean linkReflectionResolved = false;
-    private static Method LINK_setFrequencyMethod;
-    private static Field LINK_firstFreqField;
-    private static Field LINK_lastFreqField;
-    private static Method LINK_notifyNetworkMethod;
+    /** Set once the optional Create Utilities path has been probed, success or failure. */
+    private static boolean voidResolved;
+    private static boolean voidAvailable;
+    private static Method voidSetFrequency;
+    private static Field voidFirstFrequency;
+    private static Field voidLastFrequency;
+    private static Method frequencyGetStack;
 
-    // ==================== VoidLinkBehaviour (Create Utilities) Reflection ====================
-
-    private static boolean voidReflectionResolved = false;
-    private static Method VOID_setFrequencyMethod;
-    private static Field VOID_firstFreqField;
-    private static Field VOID_lastFreqField;
-
-    // ==================== Shared: Frequency inner class ====================
-
-    private static Method cachedGetStackMethod;
-    private static Method cachedFrequencyOfMethod;
-
-    // ==================== LinkBehaviour Init (Lazy) ====================
-
-    private static void initLinkReflection() {
-        if (linkReflectionResolved) return;
-        linkReflectionResolved = true;
-        try {
-            LINK_setFrequencyMethod = LinkBehaviour.class.getMethod("setFrequency", boolean.class, ItemStack.class);
-        } catch (Exception ignored) {}
-        try {
-            LINK_firstFreqField = LinkBehaviour.class.getDeclaredField("frequencyFirst");
-            LINK_firstFreqField.setAccessible(true);
-        } catch (Exception ignored) {}
-        try {
-            LINK_lastFreqField = LinkBehaviour.class.getDeclaredField("frequencyLast");
-            LINK_lastFreqField.setAccessible(true);
-        } catch (Exception ignored) {}
-        try {
-            LINK_notifyNetworkMethod = LinkBehaviour.class.getDeclaredMethod("notifySignalChange");
-            LINK_notifyNetworkMethod.setAccessible(true);
-        } catch (Exception ignored) {}
-        // Resolve getStack() and of() on the Frequency class from the field type
-        initFrequencyClassMethods();
-    }
-
-    // ==================== VoidLinkBehaviour Init (Lazy) ====================
-
-    private static void initVoidReflection() {
-        if (voidReflectionResolved) return;
-        voidReflectionResolved = true;
-        try {
-            Class<?> vlbClass = Class.forName("me.duquee.createutilities.blocks.voidtypes.VoidLinkBehaviour");
-            try { VOID_setFrequencyMethod = vlbClass.getMethod("setFrequency", boolean.class, ItemStack.class); } catch (Throwable ignored) {}
-            try { VOID_firstFreqField = vlbClass.getDeclaredField("frequencyFirst"); VOID_firstFreqField.setAccessible(true); } catch (Throwable ignored) {}
-            try { VOID_lastFreqField = vlbClass.getDeclaredField("frequencyLast"); VOID_lastFreqField.setAccessible(true); } catch (Throwable ignored) {}
-            // Resolve getStack() and of() from the field type
-            initFrequencyClassMethods();
-        } catch (Throwable ignored) {}
-    }
-
-    /**
-     * Try to resolve the Frequency inner class methods (getStack, of) from whichever
-     * field we have available. Safe to call multiple times — only sets if null.
-     */
-    private static void initFrequencyClassMethods() {
-        if (cachedGetStackMethod != null) return; // Already resolved
-        Field sampleField = LINK_firstFreqField != null ? LINK_firstFreqField
-            : LINK_lastFreqField != null ? LINK_lastFreqField
-            : VOID_firstFreqField != null ? VOID_firstFreqField
-            : VOID_lastFreqField;
-        if (sampleField == null) return;
-        try {
-            Class<?> frequencyClass = sampleField.getType();
-            cachedGetStackMethod = frequencyClass.getMethod("getStack");
-            cachedFrequencyOfMethod = frequencyClass.getMethod("of", ItemStack.class);
-        } catch (Exception ignored) {}
+    private FrequencyHelper() {
     }
 
     // ==================== Public API ====================
 
     /**
-     * Get the frequency ItemStack from the given behaviour.
-     * Works with both LinkBehaviour and VoidLinkBehaviour.
+     * Reads the frequency item shown in a slot.
+     *
+     * @param behaviour a {@code LinkBehaviour} or {@code VoidLinkBehaviour}, or {@code null}
+     * @param index     0 for the first frequency, anything else for the last
+     * @return the item in that frequency slot, or {@link ItemStack#EMPTY}
      */
     public static ItemStack getFrequencyItem(Object behaviour, int index) {
-        if (behaviour == null) return ItemStack.EMPTY;
-
-        // Determine which reflection set to use
-        boolean isLink = behaviour instanceof LinkBehaviour;
-
-        if (isLink) {
-            initLinkReflection();
-        } else {
-            initVoidReflection();
+        if (behaviour instanceof LinkBehaviour link) {
+            Couple<Frequency> key = link.getNetworkKey();
+            Frequency frequency = index == 0 ? key.getFirst() : key.getSecond();
+            return frequency == null ? ItemStack.EMPTY : frequency.getStack();
         }
-
-        Field targetField = getFirstField(isLink);
-        if (index != 0) targetField = getLastField(isLink);
-
-        if (targetField != null) {
-            try {
-                Object frequency = targetField.get(behaviour);
-                if (frequency != null && cachedGetStackMethod != null) {
-                    ItemStack stack = (ItemStack) cachedGetStackMethod.invoke(frequency);
-                    if (stack != null && !stack.isEmpty()) return stack;
-                }
-            } catch (Exception ignored) {}
+        if (behaviour == null) {
+            return ItemStack.EMPTY;
         }
-        return ItemStack.EMPTY;
+        return getVoidFrequencyItem(behaviour, index);
     }
 
     /**
-     * Set the frequency on the given behaviour and notify the network.
-     * Works with both LinkBehaviour and VoidLinkBehaviour.
+     * Writes a frequency item into a slot.
+     *
+     * @param index 0 for the first frequency, anything else for the last
      */
     public static void setFrequencyItem(Object behaviour, int index, ItemStack stack) {
-        if (behaviour == null) return;
         applyFrequencyChangeDirect(behaviour, index == 0, stack);
     }
 
     /**
-     * Centralized execution pipeline for applying frequency changes.
-     * Works with both LinkBehaviour and VoidLinkBehaviour.
+     * Applies a frequency change to a link or void-link behaviour.
+     *
+     * @param isFirstSlot true for the first frequency
      */
     public static void applyFrequencyChangeDirect(Object targetBehaviour, boolean isFirstSlot, ItemStack item) {
-        if (targetBehaviour == null) return;
-
-        boolean isLink = targetBehaviour instanceof LinkBehaviour;
-
-        if (isLink) {
-            initLinkReflection();
-        } else {
-            initVoidReflection();
+        if (targetBehaviour instanceof LinkBehaviour link) {
+            // Create is required, so call the public API directly. setFrequency handles the
+            // network re-keying and the client sync (sendData) itself.
+            link.setFrequency(isFirstSlot, item.copy());
+            return;
         }
-
-        Method setFreqMethod = isLink ? LINK_setFrequencyMethod : VOID_setFrequencyMethod;
-
-        // Preferred: use the public setFrequency(boolean, ItemStack) method
-        if (setFreqMethod != null) {
-            try {
-                setFreqMethod.invoke(targetBehaviour, isFirstSlot, item.copy());
-                notifySignalIfLink(targetBehaviour);
-                return;
-            } catch (Exception ignored) {}
+        if (targetBehaviour == null) {
+            return;
         }
+        applyVoidFrequencyChange(targetBehaviour, isFirstSlot, item);
+    }
 
-        // Fallback: directly set the Frequency field
-        Field targetField = isFirstSlot ? getFirstField(isLink) : getLastField(isLink);
-        if (targetField != null) {
-            try {
-                if (cachedFrequencyOfMethod != null) {
-                    Object frequencyObj = cachedFrequencyOfMethod.invoke(null, item.copy());
-                    targetField.set(targetBehaviour, frequencyObj);
-                }
-                notifySignalIfLink(targetBehaviour);
-            } catch (Exception e) {
-                System.err.println("[FrequencyHelper] Field mutation fallback failure: " + e.getMessage());
+    // ==================== Create Utilities (optional) ====================
+
+    private static ItemStack getVoidFrequencyItem(Object behaviour, int index) {
+        resolveVoidLink();
+        if (!voidAvailable) {
+            return ItemStack.EMPTY;
+        }
+        Field target = index == 0 ? voidFirstFrequency : voidLastFrequency;
+        if (target == null || frequencyGetStack == null) {
+            return ItemStack.EMPTY;
+        }
+        try {
+            Object frequency = target.get(behaviour);
+            if (frequency == null) {
+                return ItemStack.EMPTY;
             }
+            ItemStack stack = (ItemStack) frequencyGetStack.invoke(frequency);
+            return stack == null ? ItemStack.EMPTY : stack;
+        } catch (ReflectiveOperationException e) {
+            CreateRedstoneLinkGUI.LOGGER.warn(
+                "[VoidLink] reading a frequency failed: {}", e.toString());
+            return ItemStack.EMPTY;
         }
     }
 
-    // ==================== Private helpers ====================
-
-    private static void notifySignalIfLink(Object behaviour) {
-        if (behaviour instanceof LinkBehaviour && LINK_notifyNetworkMethod != null) {
-            try {
-                LINK_notifyNetworkMethod.invoke(behaviour);
-            } catch (Exception ignored) {}
+    private static void applyVoidFrequencyChange(Object behaviour, boolean isFirstSlot, ItemStack item) {
+        resolveVoidLink();
+        if (!voidAvailable || voidSetFrequency == null) {
+            // No fallback by design: a partial write would re-key nothing and silently leave the
+            // void link on its previous frequency.
+            return;
+        }
+        try {
+            voidSetFrequency.invoke(behaviour, isFirstSlot, item.copy());
+        } catch (ReflectiveOperationException e) {
+            CreateRedstoneLinkGUI.LOGGER.warn(
+                "[VoidLink] VoidLinkBehaviour#setFrequency threw for {}: {}", behaviour.getClass().getName(), e.toString());
         }
     }
 
-    private static Field getFirstField(boolean isLink) {
-        return isLink ? LINK_firstFreqField : VOID_firstFreqField;
+    /**
+     * Probes the optional Create Utilities classes once. Absence is expected and logged at debug;
+     * a present-but-broken API is logged at warn, because that means a Create Utilities update has
+     * moved something we depend on.
+     */
+    private static void resolveVoidLink() {
+        if (voidResolved) {
+            return;
+        }
+        voidResolved = true;
+
+        Class<?> voidBehaviour;
+        try {
+            voidBehaviour = Class.forName(VOID_LINK_BEHAVIOUR_CLASS);
+        } catch (ClassNotFoundException absent) {
+            CreateRedstoneLinkGUI.LOGGER.debug(
+                "[VoidLink] Create Utilities not installed; void-link frequency support disabled");
+            return;
+        }
+
+        voidSetFrequency = findMethod(voidBehaviour, "setFrequency", boolean.class, ItemStack.class);
+        voidFirstFrequency = findField(voidBehaviour, "frequencyFirst");
+        voidLastFrequency = findField(voidBehaviour, "frequencyLast");
+
+        if (voidFirstFrequency != null) {
+            frequencyGetStack = findMethod(voidFirstFrequency.getType(), "getStack");
+        }
+
+        voidAvailable = voidSetFrequency != null;
+        if (!voidAvailable) {
+            CreateRedstoneLinkGUI.LOGGER.warn(
+                "[VoidLink] Create Utilities is installed but {}#setFrequency is missing -"
+                    + " void-link frequencies cannot be changed (ownership and GUI still work)",
+                VOID_LINK_BEHAVIOUR_CLASS);
+        }
     }
 
-    private static Field getLastField(boolean isLink) {
-        return isLink ? LINK_lastFreqField : VOID_lastFreqField;
+    private static Method findMethod(Class<?> owner, String name, Class<?>... parameterTypes) {
+        try {
+            return owner.getMethod(name, parameterTypes);
+        } catch (NoSuchMethodException e) {
+            return null;
+        }
+    }
+
+    private static Field findField(Class<?> owner, String name) {
+        try {
+            Field field = owner.getDeclaredField(name);
+            field.setAccessible(true);
+            return field;
+        } catch (NoSuchFieldException | RuntimeException e) {
+            return null;
+        }
     }
 }
