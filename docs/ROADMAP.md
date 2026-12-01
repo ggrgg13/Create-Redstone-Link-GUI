@@ -13,10 +13,10 @@ tracker** — tick items as they land, per the rules in [`README.md`](README.md)
 | 0 | Correctness & safety | 5 | 5 | **Done** |
 | 0.5 | Audit inherited assumptions | 5 | 1 | **In progress** |
 | 1 | Robustness & observability | 5 | 5 | **Done** |
-| 2 | Consolidation & cleanup | 6 | 1 | **In progress** |
+| 2 | Consolidation & cleanup | 6 | 2 | **In progress** |
 | 3 | Test coverage | 4 | 2 | **In progress — headless tier landed** |
 | 4 | Release & ecosystem | 5 | 2 | Backlog |
-| — | **Total** | **30** | **16** | |
+| — | **Total** | **30** | **17** | |
 
 Effort: **S** ≤ 1 h · **M** ≈ half day · **L** ≥ 1 day.
 
@@ -526,7 +526,7 @@ headlessly because both handlers are client input subscribers.
 
 ### REF-04 · Single source for the frequency-symbol item list — **S**
 
-- [ ] **Status** — todo
+- [x] **Status** — done (1.21.1-1.9.2)
 
 **Problem.** The 71-entry symbol list is duplicated in `SymbolPickerScreen`, `AddonJEIPlugin`
 and `AddonEMIPlugin`.
@@ -535,7 +535,20 @@ and `AddonEMIPlugin`.
 all three. Also replace the magic `row < 4` loops with `FrequencyPresetData.PRESET_COUNT` in
 the JEI and EMI drag-drop handlers.
 
+**Delivered.** `common.frequency.FrequencySymbols` holds `ALL` (the picker's full list) and
+`SELECTABLE` (`ALL` minus `symbol_empty`, which JEI/EMI exclude because the creative tab already
+shows it). The three literals are gone; `grep symbol_a_small` now returns one hit.
+
+The three copies were not identical, which is the point: the picker's list ended with
+`symbol_empty` and the two ingredient lists deliberately omitted it. That difference used to live
+only in a comment attached to a duplicated literal; it is now a named constant.
+
+JEI's `row < 4` / `col < 2` loops use `FrequencyPresetData.PRESET_COUNT` and
+`FrequencyPresetData.SLOTS_PER_PRESET` (`SLOTS_PER_PRESET` was added during the earlier preset
+work, so this also removes a second literal 2). EMI has no equivalent loop.
+
 **Acceptance.** The list appears once in the tree; grep for `symbol_a_small` returns one hit.
+→ Satisfied.
 
 ---
 
