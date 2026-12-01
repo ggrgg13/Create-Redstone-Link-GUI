@@ -16,7 +16,7 @@ tracker** — tick items as they land, per the rules in [`README.md`](README.md)
 | 2 | Consolidation & cleanup | 7 | 6 | **In progress — REF-10 added by AUD-05** |
 | 3 | Test coverage | 4 | 3 | **In progress — TST-04 left** |
 | 4 | Release & ecosystem | 5 | 5 | **Done** |
-| — | **Total** | **31** | **28** | |
+| — | **Total** | **31** | **29** | |
 
 Effort: **S** ≤ 1 h · **M** ≈ half day · **L** ≥ 1 day.
 
