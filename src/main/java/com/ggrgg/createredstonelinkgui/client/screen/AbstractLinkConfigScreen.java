@@ -5,6 +5,7 @@ import java.util.List;
 
 import com.ggrgg.createredstonelinkgui.client.RedstoneLinkMoveHandler;
 import com.ggrgg.createredstonelinkgui.client.screen.widget.FrequencyPresetPanel;
+import com.ggrgg.createredstonelinkgui.common.gui.LinkScreenGeometry;
 import com.ggrgg.createredstonelinkgui.common.menu.AbstractLinkMenu;
 import com.ggrgg.createredstonelinkgui.common.menu.FrequencyHelper;
 import com.ggrgg.createredstonelinkgui.common.preset.FrequencyPresetData;
@@ -21,7 +22,6 @@ import net.minecraft.client.renderer.Rect2i;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
@@ -152,7 +152,7 @@ public abstract class AbstractLinkConfigScreen<T extends AbstractLinkMenu>
         // off-screen, unreachable. Clamp into the window and let it overlap the GUI if it must -
         // an overlapping panel is usable, an off-screen one is not.
         int panelX = leftPos - FrequencyPresetPanel.PANEL_WIDTH + 40;
-        panelX = Mth.clamp(panelX, 0, Math.max(0, this.width - FrequencyPresetPanel.PANEL_WIDTH));
+        panelX = LinkScreenGeometry.clampPanelX(panelX, FrequencyPresetPanel.PANEL_WIDTH, this.width);
         int panelY = contentTop + 2;
         FrequencyPresetData presetData = FrequencyPresetData.get(this.minecraft.player);
         // Copy is enabled if either frequency slot has an item
@@ -207,9 +207,10 @@ public abstract class AbstractLinkConfigScreen<T extends AbstractLinkMenu>
     }
 
     protected int hitTestFrequencySlot(double mouseX, double mouseY) {
-        if (slot1Bounds != null && slot1Bounds.contains((int) mouseX, (int) mouseY)) return 0;
-        if (slot2Bounds != null && slot2Bounds.contains((int) mouseX, (int) mouseY)) return 1;
-        return -1;
+        // Delegates to LinkScreenGeometry so the arithmetic can be unit-tested - a screen cannot be
+        // instantiated outside a client. `leftPos`/`topPos` are AbstractContainerScreen's fields
+        // and hold the same values the locals in init() were computing.
+        return LinkScreenGeometry.frequencySlotAt(mouseX, mouseY, this.leftPos, this.topPos + CONTENT_TOP_OFFSET);
     }
 
     // ==================== 输入处理 ====================

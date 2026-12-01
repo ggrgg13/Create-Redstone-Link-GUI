@@ -14,13 +14,17 @@ those tests implement, and is only needed by hand to re-confirm behaviour after 
 | BUG-02 gauge surface guard | H4 |
 | BUG-03 symbol picker close | E7 |
 | BUG-04 relocate click race | H1, H2 |
+| REL-02 JEI in dev | J1, J2 |
+| REL-04 texture variant | A3 — the Move button must be absent on the TinyCreate screen, not painted over |
+| REL-05 panel clamp | A5 — narrow window at GUI scale 1 |
+| REL-05 stillValid | A6 — walk away and the GUI closes |
+| Screen hit-testing (TST-04 carry-over) | A1, E1, F1 *(automated — `LinkScreenGeometryTest`)* |
 | REF-01/02/03 frequency writes | B1–B3, B10 *(automated)* |
 | POL-01 observability | N1 — watch the log for one WARN, not silence |
 | REF-04 symbol list | E1–E6 |
 | REF-05 toggle widget | F1–F3 |
 | REF-07 preset layout | C1–C8, D1–D7 *(automated)* |
 | REL-02 JEI in dev | J1, J2 |
-| REL-04 texture variant | A1, A3 — the Move glyph must be absent, not painted over |
 | Slot isolation regressions | L1–L5 *(automated)* |
 
 Automated coverage lives in `src/test/java/.../gametest` and `.../unit`; see `AGENTS.md` *Tests*.
@@ -54,6 +58,8 @@ Automated coverage lives in `src/test/java/.../gametest` and `.../unit`; see `AG
 | A2 | Right-click a Redstone Link holding a **non-empty hand** (e.g., a dirt block). | GUI does **not** open — vanilla interaction occurs instead. |
 | A3 | Right-click a **Void Link** with an empty hand. | GUI opens with the Void Link overlay texture (different from Redstone Link). |
 | A4 | Right-click a **non-link block** (e.g., dirt, stone). | Nothing special — normal interaction. |
+| A5 | Set GUI scale to **1**, shrink the window to about 320px wide, and open a link GUI. | The preset panel is still fully on screen (it overlaps the main GUI if it must). It must not hang off the left edge where it cannot be reached. |
+| A6 | Open a link GUI, then walk more than about 8 blocks away. | The GUI closes, like any vanilla container. |
 
 ---
 

@@ -1,5 +1,7 @@
 package com.ggrgg.createredstonelinkgui.client.screen.widget;
 
+import com.ggrgg.createredstonelinkgui.common.gui.LinkScreenGeometry;
+
 import java.util.List;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
@@ -22,9 +24,11 @@ import net.minecraft.network.chat.Component;
  */
 public class RedstoneLinkToggleWidget extends AbstractSimiWidget {
 
-    private static final int TRACK_WIDTH = 18;
-    private static final int TRACK_HEIGHT = 4;
-    private static final int KNOB_SIZE = 10;
+    // Sizes come from LinkScreenGeometry, which owns the clickable-region arithmetic; the drawing
+    // below and the hit test above must agree, and they cannot if the numbers live twice.
+    private static final int TRACK_WIDTH = LinkScreenGeometry.TRACK_WIDTH;
+    private static final int TRACK_HEIGHT = LinkScreenGeometry.TRACK_HEIGHT;
+    private static final int KNOB_SIZE = LinkScreenGeometry.KNOB_SIZE;
 
     private final BooleanSupplier isReceiver;
     private final Runnable onClick;
@@ -83,11 +87,9 @@ public class RedstoneLinkToggleWidget extends AbstractSimiWidget {
     @Override
     public boolean isMouseOver(double mouseX, double mouseY) {
         if (!visible) return false;
-        int trackX = getX() + 13;
-        int trackY = getY() + 3;
-        return mouseX >= trackX && mouseY >= trackY
-            && mouseX < trackX + TRACK_WIDTH
-            && mouseY < trackY + KNOB_SIZE;
+        // Only the track and knob respond; the "S"/"R" labels and the gaps beside them must not.
+        // The arithmetic lives in LinkScreenGeometry so it can be unit-tested (TST-04).
+        return LinkScreenGeometry.toggleContains(mouseX, mouseY, getX(), getY());
     }
 
     @Override

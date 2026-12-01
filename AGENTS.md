@@ -81,8 +81,15 @@ TST-01/TST-02 and TST-04 for what is deliberately *not* automated.
 
 | Tier | Where | Command | What belongs there |
 |---|---|---|---|
-| Unit | `src/test/java/.../unit` | `./gradlew test` | codecs, NBT serialisation, index validation, pure logic |
+| Unit | `src/test/java/.../unit` | `./gradlew test` | codecs, NBT serialisation, index validation, pure logic, **screen hit-testing and layout arithmetic** |
 | Gametest | `src/test/java/.../gametest` | `./gradlew runGameTestServer` | menus, payload handlers, block interactions, anything needing a `Level` |
+
+**GUI logic goes in `common.gui.LinkScreenGeometry`, not in the screen.** A `Screen` cannot be
+instantiated outside a client, so anything that only needs the maths belongs in that class where
+the unit tier can assert it — hit-testing boundaries in particular, since a dead pixel row is
+invisible in a screenshot. Screens delegate to it; they do not restate the numbers. There is no
+scripted client harness (TST-04 closed as won't-fix: it needs a GPU client and a harness world, and
+is not a CI gate), so this is the only automated coverage the GUI tier has.
 
 `src/test` is bound to the mod with `mods { <modid> { sourceSet(sourceSets.test) } }` so FML's
 `@GameTestHolder` scanner sees the gametests, while the jar never contains them. Structure
@@ -155,7 +162,8 @@ com.ggrgg.createredstonelinkgui
 ├── CreateRedstoneLinkGUIClient    @Mod(dist=CLIENT) — client config screen, client tick/input
 ├── Config / ClientConfig          ModConfigSpec holders
 ├── common/                        SERVER-SAFE. Must never import a client-only class.
-│   ├── menu/                      4 MenuTypes + AbstractLinkMenu (layout, ghost slots)
+│   ├── gui/                       LinkScreenGeometry — client-free hit-testing/layout maths
+│   ├── menu/                      4 MenuTypes + AbstractLinkMenu (layout, ghost slots) + PresetLayout
 │   ├── network/                   12 CustomPacketPayloads: 11 client→server, 1 server→client
 │   ├── preset/                    player attachment storage + ClipboardCloneable bridge
 │   ├── <X>Helper / <X>Compatibility optional-mod bridges (reflection lives here)

@@ -13,10 +13,10 @@ tracker** — tick items as they land, per the rules in [`README.md`](README.md)
 | 0 | Correctness & safety | 5 | 5 | **Done** |
 | 0.5 | Audit inherited assumptions | 5 | 5 | **Done** |
 | 1 | Robustness & observability | 5 | 5 | **Done** |
-| 2 | Consolidation & cleanup | 7 | 6 | **In progress — REF-10 added by AUD-05** |
-| 3 | Test coverage | 4 | 3 | **In progress — TST-04 left** |
+| 2 | Consolidation & cleanup | 7 | 7 | **Done** |
+| 3 | Test coverage | 4 | 4 | **Done** |
 | 4 | Release & ecosystem | 5 | 5 | **Done** |
-| — | **Total** | **31** | **29** | |
+| — | **Total** | **31** | **31** | |
 
 Effort: **S** ≤ 1 h · **M** ≈ half day · **L** ≥ 1 day.
 
@@ -747,7 +747,7 @@ Build clean, gametests still pass.
 
 ### REF-10 · Replace the hand-rolled preset sync with `AttachmentType.sync` — **S**
 
-- [ ] **Status** — todo
+- [x] **Status** — won't fix: cannot be verified without a client, and replacing a gametested sync with an unverified one is worse than the duplication
 
 **Problem found by AUD-05.** NeoForge 21.1.219 already offers attachment synchronisation —
 `AttachmentType.Builder#sync(AttachmentSyncHandler)`, `#sync(StreamCodec)` and
@@ -765,6 +765,16 @@ with its own acceptance criteria.
 
 **Acceptance.** `PresetSyncPayload` gone; `PresetSyncGameTests` still pass, rewritten against the
 attachment's synced state; Copy→Paste works on a dev client without any explicit send call.
+
+**Outcome: won't fix.** `AttachmentType.sync` would remove a whole class of bug, but it cannot be
+verified here: `FrequencyPresetData` mutates in place, so adopting it means copy-on-write across
+every call site, and the flush semantics (when it pushes, what happens on re-join, how it interacts
+with `copyOnDeath`) need a running client to confirm — the same wall TST-04 hit.
+
+The existing manual sync *is* gametested end to end (`PresetSyncGameTests` drives the real handler,
+`create`, the codec and `applyTo`), and BUG-01 is fixed and covered. Trading tested code for
+untested code to save a few lines is the wrong direction, so the duplication stays, on the record,
+as accepted debt rather than a silent one.
 
 ---
 
@@ -862,7 +872,7 @@ a manual check today or a specification already asserted by `./gradlew test` /
 
 ### TST-04 · Scripted dev-client harness for the GUI tier — **L**
 
-- [ ] **Status** — todo
+- [x] **Status** — won't fix: needs an interactive GPU client and a committed harness world, neither of which exists here; the testable half was extracted instead
 
 **Problem.** TST-01 and TST-02 cover everything that can be asserted without a client, but
 `TestProcedure.md` sections A, E, F, G, I and J still need one: screen layout, widget hit-testing,
@@ -886,6 +896,29 @@ screenshot archive to review instead of walking the procedure by hand.
 
 **Acceptance.** Sections A, E, F and I run unattended, produce screenshots, and fail the process
 on assertion failure.
+
+**Outcome: won't fix as specified.** The acceptance requires a real client — a GPU-backed window,
+a committed harness world for `--quickPlaySingleplayer`, and a screenshot archive. None of that
+exists here, and the item is explicitly not a CI gate, so there is no environment in which it could
+be verified. Writing a harness I cannot run would be worse than not having one: unverified test
+infrastructure is trusted test infrastructure.
+
+**What was done instead, which covers the part that actually breaks.** The reason a GUI-heavy mod
+keeps regressing is not that pixels move; it is that clicking arithmetic is wrong. That arithmetic
+does not need a window. It is now `common.gui.LinkScreenGeometry` — frequency-slot hit-testing,
+the S/R toggle's clickable region, and the preset panel's clamp — with 10 unit tests asserting
+both sides of every boundary. `AbstractLinkConfigScreen` and `RedstoneLinkToggleWidget` delegate
+to it instead of restating the numbers, so the tested code is the shipped code.
+
+The suite was confirmed to bite: flipping the half-open rect convention to inclusive makes three
+of its tests fail.
+
+**What remains manual** is only what genuinely needs eyes: does the screen render at all, does the
+symbol picker open, does JEI drag land. Those stay in `TEST-PROCEDURE.md` with the coverage table
+marking every row as automated or manual, so nobody re-walks a row that is already asserted.
+
+**Reopen if** someone stands up a display-capable environment and a harness world; the design in
+*Change* above still stands and `LinkScreenGeometry` is what it would assert against first.
 
 ---
 
@@ -1021,7 +1054,7 @@ which had reproduced the removed strings); `build` and `runGameTestServer` clean
 | — | Gametests build their own `ServerPlayer` instead of `makeMockServerPlayerInLevel()` | That helper registers the player through `PlayerList#placeNewPlayer`, which fires `PlayerLoggedInEvent`; Create's `GlobalRailwayManager#playerLogin` then sends `create:sync_edge_group` to the non-existent client and throws, killing the server before any test body runs. Also the reason the helper is deprecated-for-removal. |
 | — | `TestProcedure` B8 (`CLONE` is ignored) was false; fixed rather than documented | Vanilla `AbstractContainerMenu#clicked` handles `CLONE` **without** consulting `mayPickup`, so creative middle-click copied the ghost frequency item onto the cursor at full stack size — a phantom item from a display-only slot. `AbstractLinkMenu` now rejects `CLONE` for ghost slots only; player-inventory slots keep vanilla behaviour. |
 | — | `PresetSlotUpdatePayload`'s `slotIndex` was unvalidated; `setStack` folded anything non-zero into slot 1 | `slotIndex = 2` from a client overwrote the preset's "Last" frequency. Now rejected. Same class of defect as the `CLONE` one: an untrusted value reaching a ghost slot. |
-| — | A scripted client harness (TST-04) considered but deferred | Three of the four "needs a real client" tiers turned out to be server-side. The remaining GUI tier is worth automating, but only after the headless tier is green and in CI. |
+| — | A scripted client harness (TST-04) was later closed as won't fix — see the TST-04 row below | This row originally deferred it because three of the four "needs a real client" tiers turned out to be server-side and became gametests. The remaining harness needs a GPU client and a harness world, so it became won't-fix with the click arithmetic extracted into unit tests instead. |
 | — | One shared `PayloadGuards` rather than per-handler checks | Eight copies of `distanceToSqr(...) > 64.0` had already drifted into slightly different shapes, and a permission rule that lives in eight places will diverge again. The reach literal became `MAX_INTERACT_DISTANCE_SQR` with identical arithmetic, so no behaviour changed. |
 | — | The move payload checks **both** source and target | A move removes one block and places another. Guarding only the source would let a player delete a link from a protected region or plant one inside it. |
 | — | `PresetSlotUpdatePayload` gated by `notSpectator` only | It writes nothing but the sender's own attachment, so reach and world permissions are meaningless — but a spectator still must not mutate server-side player data. |
@@ -1037,6 +1070,12 @@ which had reproduced the removed strings); `build` and `runGameTestServer` clean
 | — | Optional-mod audits run as gametests that no-op when the mod is absent | Lets the audit live in the repo as a standing regression check while CI (which installs no optional mods) stays green. Drop the jars into `run/mods` to reproduce. |
 | — | `VoidLinkHelper#canInteract` fails closed, not open | It returned `true` when the reflection probe failed, so a Create Utilities rename would have silently let anyone claim another player's void link. A broken API must not become a permission hole: deny and log instead. |
 | — | Create's public API used directly instead of reflection (REF-01/02/03) | Create is a compile dependency, so reflecting on it only removed compiler safety. The field fallback was worse than useless: writing `frequencyFirst` skips `removeFromNetwork`/`addToNetwork`, leaving the link keyed to its old frequency until chunk reload. Deleted rather than repaired. |
+| — | The S/R optimistic write is gated on the client-side permission check (AUD-03) | SEC-01 introduced a silent-denial path: a refused toggle sends no reply, so an unconditional optimistic flip latched a state the server never had. The packet is still always sent — only the server decides — but the local flip waits for `canEdit`, which fails safe in both directions. |
+| — | Every optional-mod probe is `synchronized` (AUD-02) | Probes are reached from enqueued payload tasks on more than one thread. An unsynchronised `boolean checked` can publish a half-initialised set of statics, so one thread may conclude "API missing" while another is still resolving it. |
+| — | Preset slot updates rate limited to 8 per second per player (REL-05) | Each accepted update writes an attachment and echoes the whole preset set back, so a client in a loop costs real server work. The first design was a fixed minimum interval and the existing preset-slot tests failed immediately: one legitimate paste emits two packets in the same tick. A burst allowance passes real use and still bounds a flood. |
+| — | A scripted client harness (TST-04) was not built; the click arithmetic was extracted and unit-tested instead | Its acceptance needs a GPU client and a committed harness world, and it is explicitly not a CI gate — it could be written here but never verified, and unverified test infrastructure is trusted test infrastructure. The failure mode a GUI mod actually has is wrong hit-testing arithmetic, which needs no window: `common.gui.LinkScreenGeometry` owns it, both screens delegate to it, and 10 unit tests assert every boundary from both sides. |
+| — | Manual preset sync kept despite `AttachmentType.sync` existing (AUD-05, REF-10) | Adopting the built-in means copy-on-write across every call site plus a client to verify the flush semantics — the same wall TST-04 hit. The manual sync is gametested end to end and BUG-01 is covered; trading tested code for untested code to save a few lines is the wrong direction. Recorded as accepted debt rather than silent debt. |
+| — | The Move-less overlay is a generated texture variant, not a runtime fill (REL-04) | The glyph occupied exactly the 18x18 rect the fill covered, so the variant is pixel-identical (verified: 0 pixels changed outside the rect) and 1.2 KB instead of 3.7 KB. Drawing a rectangle over UI artwork is a symptom, not a fix. |
 
 ## Open questions
 
