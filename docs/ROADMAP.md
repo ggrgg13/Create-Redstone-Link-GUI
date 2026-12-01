@@ -15,8 +15,8 @@ tracker** — tick items as they land, per the rules in [`README.md`](README.md)
 | 1 | Robustness & observability | 5 | 5 | **Done** |
 | 2 | Consolidation & cleanup | 6 | 6 | **Done** |
 | 3 | Test coverage | 4 | 2 | **In progress — headless tier landed** |
-| 4 | Release & ecosystem | 5 | 2 | Backlog |
-| — | **Total** | **30** | **21** | |
+| 4 | Release & ecosystem | 5 | 3 | Backlog |
+| — | **Total** | **30** | **22** | |
 
 Effort: **S** ≤ 1 h · **M** ≈ half day · **L** ≥ 1 day.
 
@@ -800,6 +800,12 @@ plugin cannot be exercised in a dev client — plausibly why the JEI and EMI cod
 **Change.** Add `localRuntime "mezz.jei:jei-${minecraft_version}-neoforge:${jei_version}"`.
 
 **Acceptance.** `runClient` loads JEI and the ghost-ingredient handler can be tested.
+
+**Delivered.** `localRuntime "mezz.jei:jei-${minecraft_version}-neoforge:${jei_version}"`, so the
+full JEI artifact is present in a dev runtime while staying out of the published dependency list.
+Verified on the dependency graph: `runtimeClasspath` now resolves
+`mezz.jei:jei-1.21.1-neoforge:19.21.0.247`. The in-game half — JEI actually loading and the
+ghost-ingredient handler working — is `TestProcedure` J1/J2 and needs a client.
 
 ---
 

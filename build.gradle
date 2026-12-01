@@ -166,6 +166,10 @@ dependencies {
     // JEI API
     compileOnly "mezz.jei:jei-${minecraft_version}-common-api:${jei_version}"
     compileOnly "mezz.jei:jei-${minecraft_version}-neoforge-api:${jei_version}"
+    // Full JEI at runtime so the plugin can actually be exercised in a dev client. Without this
+    // the JEI path was untestable in dev, which is plausibly why the JEI and EMI code was written
+    // twice; `localRuntime` keeps it out of the published dependency list.
+    localRuntime "mezz.jei:jei-${minecraft_version}-neoforge:${jei_version}"
     // EMI API
     compileOnly "dev.emi:emi-neoforge:${emi_version}:api"
     // JUnit 5 for src/test (ROADMAP TST-01). NeoForge's `junit` run type supplies the
