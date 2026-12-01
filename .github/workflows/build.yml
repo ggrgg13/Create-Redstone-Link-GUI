@@ -28,3 +28,31 @@ jobs:
 
       - name: Build with Gradle
         run: ./gradlew build
+
+  # Headless gametests. No GPU needed: this boots a dedicated server and asserts on
+  # server-side state (menu clicks, payload handlers), never on rendering.
+  gametest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+
+      - name: Setup JDK 21
+        uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Make Gradle wrapper executable
+        run: chmod +x ./gradlew
+
+      # Exits non-zero if any gametest fails, so this is a real gate.
+      - name: Run gametests
+        run: ./gradlew runGameTestServer

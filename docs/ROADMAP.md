@@ -3,7 +3,7 @@
 Work derived from [`CODE-REVIEW.md`](CODE-REVIEW.md). **This file is the live progress
 tracker** — tick items as they land, per the rules in [`README.md`](README.md).
 
-**Baseline:** `1.21.1-1.9.2` · MC 1.21.1 · NeoForge 21.1.1 · Create 6.0.10-280
+**Baseline:** `1.21.1-1.9.2` · MC 1.21.1 · NeoForge 21.1.219 · Create 6.0.10-280
 **Target:** `1.21.1-2.0.0` — server-safe, single-sourced, tested.
 
 ## Dashboard
@@ -14,9 +14,9 @@ tracker** — tick items as they land, per the rules in [`README.md`](README.md)
 | 0.5 | Audit inherited assumptions | 5 | 0 | **Open — start alongside Phase 0** |
 | 1 | Robustness & observability | 5 | 0 | Blocked on Phase 0 |
 | 2 | Consolidation & cleanup | 6 | 0 | Blocked on Phase 1 |
-| 3 | Test coverage | 3 | 0 | Backlog |
-| 4 | Release & ecosystem | 5 | 0 | Backlog |
-| — | **Total** | **29** | **0** | |
+| 3 | Test coverage | 4 | 2 | **In progress — headless tier landed** |
+| 4 | Release & ecosystem | 5 | 1 | Backlog |
+| — | **Total** | **30** | **3** | |
 
 Effort: **S** ≤ 1 h · **M** ≈ half day · **L** ≥ 1 day.
 
@@ -463,7 +463,7 @@ helpers that imply a rendering path that does not exist.
 
 ### TST-01 · Unit tests for payload validation — **M**
 
-- [ ] **Status** — todo
+- [x] **Status** — done (1.21.1-1.9.2)
 
 **Problem.** There is a `gameTestServer` run config and zero tests. Most payload validation is
 pure logic (index bounds, distance, side-key parsing, preset index clamping) and is the cheapest
@@ -484,19 +484,46 @@ thing to cover.
 Do not pretend the second group is pure JVM: `ItemStack` needs a bootstrapped registry, so those
 tests pay a one-off startup cost and can break on a vanilla data change.
 
+**Delivered.** `neoForge { unitTest { enable() } }` plus `test { useJUnitPlatform() }` runs the
+tests through NeoForge's `junit` run type, so JUnit executes **inside FML** and registries are
+bootstrapped by the loader — the `Bootstrap.bootStrap()` note above turned out to be unnecessary
+and the pure-JVM / registry split is now only about *runtime cost*, not about setup. Registry
+access comes from `RegistryAccess.fromRegistryOfRegistries(BuiltInRegistries.REGISTRY)`.
+
+Landed: `PayloadCodecTest` (all 11 codecs round-trip, byte-exact width, empty-stack semantics,
+distinct namespaced type ids, documented absence of codec-level validation) and
+`FrequencyPresetDataTest` (NBT round-trip, clipboard tag shape, per-row isolation, index
+bounds). `PipelineSmokeTest` pins the `ItemStack.equals`-is-identity trap. 25 tests, ~11 s.
+
+The `slotIndex` bounds group already paid for itself — see the Decision log.
+
 **Acceptance.** `./gradlew test` runs in CI and passes for both groups.
 
 ---
 
 ### TST-02 · Gametests for the flat-world paths — **M**
 
-- [ ] **Status** — todo
+- [x] **Status** — done (1.21.1-1.9.2)
 
 **Problem.** `gameTestServer` is wired up and unused.
 
 **Change.** Add gametests under the modid namespace for the paths that do not need a GUI:
 placing a link, setting a frequency through the handler, moving a link into valid and
 obstructed targets, and the gauge-constrained move rejection.
+
+**Delivered.** 14 gametests in `src/test/java/.../gametest`, run by `./gradlew runGameTestServer`
+in ~0.8 s. They cover `AbstractLinkMenu#clicked` against a real Create redstone link
+(`TestProcedure` sections B, C and L), the client→server payload handlers including the reach
+guard and the reflection path through `FrequencyHelper`, per-player preset isolation, and
+degraded behaviour on non-link blocks.
+
+Gametests live in `src/test` and are bound to the mod through `mods { <modid> { sourceSet(sourceSets.test) } }`,
+so FML scans them but they never ship in the jar. The `empty` structure template
+(`src/test/resources/data/createredstonelinkgui/structure/empty.nbt`) is a blank 16x4x16 air box;
+tests place their own blocks.
+
+Moving a link (the rest of the original scope) stays manual until the move payload is exercised
+end to end — see TST-04 and SEC-02.
 
 **Acceptance.** `runGameTestServer` passes headless in CI.
 
@@ -515,16 +542,49 @@ IDs it verifies so a phase can be signed off by walking its sections.
 
 ---
 
-## Phase 4 — Release & ecosystem
+### TST-04 · Scripted dev-client harness for the GUI tier — **L**
+
+- [ ] **Status** — todo
+
+**Problem.** TST-01 and TST-02 cover everything that can be asserted without a client, but
+`TestProcedure.md` sections A, E, F, G, I and J still need one: screen layout, widget hit-testing,
+the symbol picker, the S/R toggle, the claim button, and JEI/EMI drag. Those are exactly the
+regressions a GUI-heavy mod keeps reintroducing, and today nothing catches them between releases.
+
+**Change.** Add a dev-only client harness (not shipped) that boots
+`runClient --quickPlaySingleplayer <test-world>`, drives the real screens from a client-tick hook
+— `Minecraft#setScreen`, `Screen#mouseClicked(double,double,int)`, `Screen#keyPressed` — asserts on
+screen and menu state, calls `Screenshot.grab(...)` per step, and exits with a non-zero code on
+failure.
+
+Two details that matter:
+
+- Post `InputEvent.MouseButton.Pre` on `NeoForge.EVENT_BUS` for the click-forwarding cases, so the
+  handler chain is exercised — driving `Screen#mouseClicked` directly skips it.
+- Pin the window size (`--width`/`--height`) so layout assertions are deterministic.
+
+Not a CI gate: hosted runners have no GPU. Treat it as a local pre-release gate plus a
+screenshot archive to review instead of walking the procedure by hand.
+
+**Acceptance.** Sections A, E, F and I run unattended, produce screenshots, and fail the process
+on assertion failure.
+
+---
 
 ### REL-01 · Bump and pin the NeoForge line — **S**
 
-- [ ] **Status** — todo
+- [x] **Status** — done (1.21.1-1.9.2)
 
 **Problem.** `neo_version = 21.1.1` is the first 1.21.1 build; the line is at 21.1.249.
 
 **Change.** Raise to a current 21.1.x release, re-run the build and the procedure, and keep the
 toml dependency range as `[${neo_version},)`.
+
+**Delivered.** `neo_version = 21.1.219`. Not the newest 21.1.x (268): 219 is what Create
+6.0.10-280 itself was built against and it is Create's own declared floor, so the pinned
+Flywheel 1.0.6 / Ponder 1.0.82 stay in their tested window. Raising further is a separate,
+unmotivated risk. See the Decision log — this was a blocker, not housekeeping: **no dev run
+could load Create before this change.**
 
 **Acceptance.** Builds and runs with no deprecation warnings introduced.
 
@@ -596,6 +656,12 @@ into the shared overlay texture.
 | — | Phase 0 ordered before all refactoring | The security and preset-sync defects affect real users; cleanup does not. |
 | — | Inherited rules treated as hypotheses, not law | The mod predates the author's modding experience and current tooling; Phase 0.5 exists to re-derive the `AGENTS.md` invariants from evidence. A rule that fails audit is deleted, not preserved. |
 | — | Phase 0 and Phase 0.5 run in parallel | Phase 0 items are independent of the audits, but an audit result can rescope Phase 1+, so audits must not wait behind cleanup. |
+| — | `neo_version` raised 21.1.1 → 21.1.219 (REL-01), and pulled **out** of Phase 4 | The old pin made Create refuse to load (`create requires neoforge 21.1.219 or above`), so `runClient`, `runServer`, `runGameTestServer` and `test` were all dead — the dev environment had never run. Tests cannot exist on a broken runtime, so the bump had to happen before TST-01/TST-02 rather than at release time. |
+| — | Gametests live in `src/test`, bound to the mod via an extra source set | Keeps them out of the shipped jar while still letting FML's `@GameTestHolder` scanner find them. The alternative — `src/main` plus a `jar` exclude — puts test code on the compile path of the product. |
+| — | Gametests build their own `ServerPlayer` instead of `makeMockServerPlayerInLevel()` | That helper registers the player through `PlayerList#placeNewPlayer`, which fires `PlayerLoggedInEvent`; Create's `GlobalRailwayManager#playerLogin` then sends `create:sync_edge_group` to the non-existent client and throws, killing the server before any test body runs. Also the reason the helper is deprecated-for-removal. |
+| — | `TestProcedure` B8 (`CLONE` is ignored) was false; fixed rather than documented | Vanilla `AbstractContainerMenu#clicked` handles `CLONE` **without** consulting `mayPickup`, so creative middle-click copied the ghost frequency item onto the cursor at full stack size — a phantom item from a display-only slot. `AbstractLinkMenu` now rejects `CLONE` for ghost slots only; player-inventory slots keep vanilla behaviour. |
+| — | `PresetSlotUpdatePayload`'s `slotIndex` was unvalidated; `setStack` folded anything non-zero into slot 1 | `slotIndex = 2` from a client overwrote the preset's "Last" frequency. Now rejected. Same class of defect as the `CLONE` one: an untrusted value reaching a ghost slot. |
+| — | A scripted client harness (TST-04) considered but deferred | Three of the four "needs a real client" tiers turned out to be server-side. The remaining GUI tier is worth automating, but only after the headless tier is green and in CI. |
 
 ## Open questions
 

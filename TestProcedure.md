@@ -1,5 +1,11 @@
 # Redstone Link GUI — Test Procedure
 
+> **Scope note.** Sections **B, C, D, L** (slot state machine, preset storage) and most of the
+> payload paths are now covered headless by `./gradlew test` and `./gradlew runGameTestServer` —
+> see `docs/ROADMAP.md` TST-01/TST-02. The rows below are kept because they are the specification
+> those tests assert, and because the remaining sections (**A, E, F, G, I, J** — anything visual
+> or input-path) still need a real client until TST-04 exists.
+
 ## Prerequisites
 
 1. Start a **Creative** world (or Survival with cheats enabled).
@@ -36,7 +42,7 @@
 | B5 | **Shift-click** a frequency slot. | Nothing happens — QUICK_MOVE is safely ignored. |
 | B6 | Press a **hotbar number key** while hovering over a frequency slot. | Nothing happens — SWAP is ignored. |
 | B7 | **Double-click** a frequency slot. | Nothing happens — DOUBLE_CLICK is ignored. |
-| B8 | **Creative middle-click** on a frequency slot. | Nothing happens — CLONE is ignored. |
+| B8 | **Creative middle-click** on a frequency slot. | Nothing happens — the clone is rejected for ghost slots. |
 | B9 | Left-click slot 0 with an item, then immediately left-click slot 1. | Only slot 0 gets the item. Slot 1 does **not** receive the same item. |
 | B10 | Set frequencies, close GUI, verify the link transmits/receives on that frequency. | Link behaves correctly at the set frequency. |
 

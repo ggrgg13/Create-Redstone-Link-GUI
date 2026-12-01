@@ -55,10 +55,11 @@ When a task is finished and you stop to report, that is a milestone: **commit th
 The project has a Gradle wrapper — always use it, never a system Gradle.
 
 ```bash
-./gradlew build          # jar -> build/libs/createredstonelinkgui-<version>.jar
+./gradlew build          # jar -> build/libs/createredstonelinkgui-<version>.jar, runs the unit tests
+./gradlew test           # JUnit 5 inside FML, ~15 s
+./gradlew runGameTestServer   # headless dedicated server, ~1 min cold / 15 s warm
 ./gradlew runClient      # dev client
 ./gradlew runServer      # dev server (set run/eula.txt -> eula=true first)
-./gradlew runGameTestServer
 ```
 
 On Windows use `gradlew.bat`. First build runs the NeoForm decompile pipeline and can take a
@@ -67,6 +68,40 @@ long time with no output — that is not a hang.
 **Toolchain is fixed:** Java 21 toolchain, Gradle wrapper as committed, ModDevGradle
 (`net.neoforged.moddev`). Do not upgrade the wrapper or the plugin as a side effect of an
 unrelated change; version moves are tracked roadmap items.
+
+**The NeoForge pin is load-bearing.** Create declares `neoforge >= 21.1.219`, and FML enforces
+that at load time. A lower `neo_version` does not fail the build — it fails every run
+(`Mod create requires neoforge 21.1.219 or above`), which is how the dev environment silently
+went unused before this was noticed.
+
+## Tests
+
+Two headless tiers, both wired into CI (`.github/workflows/build.yml`). See `docs/ROADMAP.md`
+TST-01/TST-02 and TST-04 for what is deliberately *not* automated.
+
+| Tier | Where | Command | What belongs there |
+|---|---|---|---|
+| Unit | `src/test/java/.../unit` | `./gradlew test` | codecs, NBT serialisation, index validation, pure logic |
+| Gametest | `src/test/java/.../gametest` | `./gradlew runGameTestServer` | menus, payload handlers, block interactions, anything needing a `Level` |
+
+`src/test` is bound to the mod with `mods { <modid> { sourceSet(sourceSets.test) } }` so FML's
+`@GameTestHolder` scanner sees the gametests, while the jar never contains them. Structure
+templates for gametests go in `src/test/resources/data/createredstonelinkgui/structure/`;
+`empty.nbt` is a blank 16x4x16 air box that tests build on with `helper.setBlock(...)`.
+
+Traps, all of which cost time to rediscover:
+
+- **`ItemStack.equals` is identity, not content.** Compare with `ItemStack.matches(a, b)`.
+- **Do not use `GameTestHelper#makeMockServerPlayerInLevel()`.** It fires `PlayerLoggedInEvent`,
+  and Create's `GlobalRailwayManager#playerLogin` then sends `create:sync_edge_group` to a client
+  that does not exist, throwing `UnsupportedOperationException` and killing the server before the
+  test body runs. Use `TestPlayers.serverPlayerAt(...)`, which builds a `ServerPlayer` directly.
+- **A freshly placed redstone link has no `LinkBehaviour` until it ticks.** `thenIdle(2)` after
+  `setBlock` is not padding; `RedstoneLinkBlockEntity#tick` creates the behaviour on the first tick.
+- **Gametests run on the server thread**, so a handler's `context.enqueueWork(...)` can be run
+  inline by a fake `IPayloadContext`; see `FakePayloadContext`.
+- Payload codecs are transport and accept any int. Validation lives in `handleServer`, so test it
+  there rather than expecting the codec to reject nonsense.
 
 ## Reference sources
 
@@ -93,7 +128,7 @@ instead.
 | Component | Version | Source of truth |
 |---|---|---|
 | Minecraft | 1.21.1 | `gradle.properties` `minecraft_version` |
-| NeoForge | 21.1.1 | `gradle.properties` `neo_version` |
+| NeoForge | 21.1.219 | `gradle.properties` `neo_version` |
 | Create | 6.0.10-280 | `gradle.properties` `create_version` |
 | Parchment | 2024.11.17 / 1.21.1 | `gradle.properties` |
 | Java | 21 | `build.gradle` toolchain |
@@ -220,7 +255,10 @@ When you complete roadmap work:
 
 ## Before you call it done
 
-- `./gradlew build` passes with no new warnings.
+- `./gradlew build` passes with no new warnings (it runs the unit tests).
+- `./gradlew runGameTestServer` passes if you touched `common/` or a payload handler.
+- If an existing test now fails because behaviour changed on purpose, update the test in the
+  same commit and say why — do not delete it.
 - If you touched `common/`, confirm no client-only imports were introduced there.
 - If you touched networking, confirm client and server still agree on the payload registry.
 - If you touched the GUI, confirm the preset panel is still reachable and not clipped.

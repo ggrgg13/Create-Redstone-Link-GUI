@@ -28,6 +28,7 @@ sourceSets.main.resources {
 
 repositories {
     // Add here additional repositories if required by some of the dependencies below.
+    mavenCentral() // JUnit 5 for the test source set
     maven { url = "https://maven.createmod.net" } // Create, Ponder, Flywheel
     maven { url = "https://maven.ithundxr.dev/snapshots" } // Registrate
     maven { url = "https://maven.blamejared.com/" } // JEI Maven
@@ -112,7 +113,17 @@ neoForge {
         // multi mod projects should define one per mod
         "${mod_id}" {
             sourceSet(sourceSets.main)
+            // Gametests live in src/test so they never ship in the released jar, but FML
+            // only scans source sets bound to a mod for @GameTestHolder classes.
+            sourceSet(sourceSets.test)
         }
+    }
+
+    // Runs JUnit 5 inside FML (the `junit` run type), so registry-backed classes such as
+    // ItemStack work without a hand-rolled Bootstrap call. See docs/ROADMAP.md TST-01.
+    unitTest {
+        enable()
+        testedMod = mods.createredstonelinkgui
     }
 }
 
@@ -157,6 +168,11 @@ dependencies {
     compileOnly "mezz.jei:jei-${minecraft_version}-neoforge-api:${jei_version}"
     // EMI API
     compileOnly "dev.emi:emi-neoforge:${emi_version}:api"
+    // JUnit 5 for src/test (ROADMAP TST-01). NeoForge's `junit` run type supplies the
+    // platform itself, pinned at junit-platform 1.10.2 — the BOM below matches it.
+    testImplementation platform("org.junit:junit-bom:5.10.2")
+    testImplementation "org.junit.jupiter:junit-jupiter"
+    testRuntimeOnly "org.junit.platform:junit-platform-launcher"
 	runtimeOnly "dev.emi:emi-neoforge:${emi_version}" 
 }
 
@@ -200,6 +216,12 @@ publishing {
 
 tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8' // Use the UTF-8 charset for Java compilation
+}
+
+// ModDevGradle launches the `test` task through NeoForge's `junit` run type, but test
+// *discovery* is still plain Gradle and defaults to JUnit 4 unless told otherwise.
+tasks.named('test', Test).configure {
+    useJUnitPlatform()
 }
 
 // IDEA no longer automatically downloads sources/javadoc jars for dependencies, so we need to explicitly enable the behavior.
