@@ -1,7 +1,7 @@
 package com.ggrgg.createredstonelinkgui.client;
 
-import java.lang.reflect.Method;
 
+import com.ggrgg.createredstonelinkgui.CreateRedstoneLinkGUI;
 import com.ggrgg.createredstonelinkgui.common.TinyRedstoneCreateCompatibility;
 import com.ggrgg.createredstonelinkgui.common.network.TinyLinkScreenSwapPayload;
 
@@ -52,11 +52,11 @@ public class TinyLinkScreenHandler {
 
         Class<?> menuClass = menu.getClass();
 
-        BlockPos pos = callMethod(menuClass, menu, "getPos", BlockPos.class, BlockPos.ZERO);
-        int cellIndex = callIntMethod(menuClass, menu, "getCellIndex", 0);
-        boolean transmitter = callBooleanMethod(menuClass, menu, "isTransmitter", true);
-        ItemStack freq1 = callStackMethod(menuClass, menu, "getFreq1", ItemStack.EMPTY);
-        ItemStack freq2 = callStackMethod(menuClass, menu, "getFreq2", ItemStack.EMPTY);
+        BlockPos pos = invoke(menuClass, menu, "getPos", BlockPos.class, BlockPos.ZERO);
+        int cellIndex = invoke(menuClass, menu, "getCellIndex", Integer.class, 0);
+        boolean transmitter = invoke(menuClass, menu, "isTransmitter", Boolean.class, true);
+        ItemStack freq1 = invoke(menuClass, menu, "getFreq1", ItemStack.class, ItemStack.EMPTY);
+        ItemStack freq2 = invoke(menuClass, menu, "getFreq2", ItemStack.class, ItemStack.EMPTY);
 
         if (pos == null || pos.equals(BlockPos.ZERO)) {
             PacketDistributor.sendToServer(new TinyLinkScreenSwapPayload(BlockPos.ZERO, cellIndex, transmitter, freq1, freq2));
@@ -86,70 +86,29 @@ public class TinyLinkScreenHandler {
 
     // ==================== Reflection helpers ====================
 
+    /**
+     * Invokes a no-argument method by name, walking up the superclass chain, and returns
+     * {@code fallback} if it cannot be found or does not return the expected type.
+     *
+     * <p>One helper rather than one per return type: the four typed variants this replaced were
+     * the same fifteen lines with a cast swapped, and the recursion was duplicated in each.
+     */
     @SuppressWarnings("unchecked")
-    private static <T> T callMethod(Class<?> clazz, Object instance, String name, Class<T> returnType, T fallback) {
-        try {
-            Method method = clazz.getMethod(name);
-            Object result = method.invoke(instance);
-            if (result != null && returnType.isAssignableFrom(result.getClass())) {
-                return (T) result;
+    private static <T> T invoke(Class<?> clazz, Object instance, String name, Class<T> returnType, T fallback) {
+        for (Class<?> current = clazz; current != null && current != Object.class; current = current.getSuperclass()) {
+            try {
+                Object result = current.getMethod(name).invoke(instance);
+                if (result != null && returnType.isAssignableFrom(result.getClass())) {
+                    return (T) result;
+                }
+                return fallback;
+            } catch (NoSuchMethodException notOnThisClass) {
+                // keep walking up
+            } catch (ReflectiveOperationException | RuntimeException e) {
+                CreateRedstoneLinkGUI.LOGGER.debug("[TinyCreate] {}#{} failed: {}", clazz.getSimpleName(), name, e.toString());
+                return fallback;
             }
-            return fallback;
-        } catch (NoSuchMethodException e) {
-            Class<?> superClass = clazz.getSuperclass();
-            if (superClass != null && superClass != Object.class) {
-                return callMethod(superClass, instance, name, returnType, fallback);
-            }
-            return fallback;
-        } catch (Exception e) {
-            return fallback;
         }
-    }
-
-    private static int callIntMethod(Class<?> clazz, Object instance, String name, int fallback) {
-        try {
-            Method method = clazz.getMethod(name);
-            return (int) method.invoke(instance);
-        } catch (NoSuchMethodException e) {
-            Class<?> superClass = clazz.getSuperclass();
-            if (superClass != null && superClass != Object.class) {
-                return callIntMethod(superClass, instance, name, fallback);
-            }
-            return fallback;
-        } catch (Exception e) {
-            return fallback;
-        }
-    }
-
-    private static boolean callBooleanMethod(Class<?> clazz, Object instance, String name, boolean fallback) {
-        try {
-            Method method = clazz.getMethod(name);
-            return (boolean) method.invoke(instance);
-        } catch (NoSuchMethodException e) {
-            Class<?> superClass = clazz.getSuperclass();
-            if (superClass != null && superClass != Object.class) {
-                return callBooleanMethod(superClass, instance, name, fallback);
-            }
-            return fallback;
-        } catch (Exception e) {
-            return fallback;
-        }
-    }
-
-    private static ItemStack callStackMethod(Class<?> clazz, Object instance, String name, ItemStack fallback) {
-        try {
-            Method method = clazz.getMethod(name);
-            Object result = method.invoke(instance);
-            if (result instanceof ItemStack stack) return stack;
-            return fallback;
-        } catch (NoSuchMethodException e) {
-            Class<?> superClass = clazz.getSuperclass();
-            if (superClass != null && superClass != Object.class) {
-                return callStackMethod(superClass, instance, name, fallback);
-            }
-            return fallback;
-        } catch (Exception e) {
-            return fallback;
-        }
+        return fallback;
     }
 }

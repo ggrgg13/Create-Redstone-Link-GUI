@@ -29,20 +29,12 @@ public abstract class AbstractLinkMenu extends AbstractContainerMenu {
     public static final int PRESET_SLOTS_PER_ROW = FrequencyPresetData.SLOTS_PER_PRESET;
     public static final int PRESET_ROWS = FrequencyPresetData.PRESET_COUNT;
 
-    // ⚠ MUST MATCH FrequencyPresetPanel layout constants ⚠
-    // If you change FrequencyPresetPanel.SLOT_X/PANEL_OFFSET/HEADER_H/SLOT_Y_OFFSET/ROW_H/SLOT_SPACING_X,
-    // update these values to match. They cannot reference the panel class directly
-    // because this is a common class (server-safe), while FrequencyPresetPanel is client-only.
-    //
-    // Derivation from panel constants:
-    //   X_START = PANEL_OFFSET(-71) + SLOT_X(6) = -65
-    //   Y_START = 8 + HEADER_H(36) + SLOT_Y_OFFSET(8) = 52
-    //   SPACING_X = SLOT_SPACING_X(26)
-    //   SPACING_Y = ROW_H(31)
-    public static final int PRESET_SLOT_X_START = -65;
-    public static final int PRESET_SLOT_Y_START = 52;
-    public static final int PRESET_SLOT_SPACING_X = 26;
-    public static final int PRESET_SLOT_SPACING_Y = 31;
+    // Preset slot geometry lives in PresetLayout so the panel that draws the slots and the menu
+    // that puts ghost slots on them cannot drift apart.
+    public static final int PRESET_SLOT_X_START = PresetLayout.SLOT_X_START;
+    public static final int PRESET_SLOT_Y_START = PresetLayout.SLOT_Y_START;
+    public static final int PRESET_SLOT_SPACING_X = PresetLayout.SLOT_SPACING_X;
+    public static final int PRESET_SLOT_SPACING_Y = PresetLayout.SLOT_SPACING_Y;
 
     protected final BlockPos pos;
     protected final Player player;

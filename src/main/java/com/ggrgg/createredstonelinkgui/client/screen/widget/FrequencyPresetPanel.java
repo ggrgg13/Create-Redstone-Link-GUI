@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Supplier;
 
+import com.ggrgg.createredstonelinkgui.common.menu.PresetLayout;
 import com.ggrgg.createredstonelinkgui.common.preset.FrequencyPresetData;
 import com.ggrgg.createredstonelinkgui.common.network.CopyToPresetPayload;
 import com.ggrgg.createredstonelinkgui.common.network.PasteFromPresetPayload;
@@ -41,19 +42,19 @@ public class FrequencyPresetPanel {
 
     // ==================== 布局常量（public — 供菜单按相同坐标定位） ====================
     /** Slot X position within the panel (relative to panelX). */
-    public static final int SLOT_X = 6;
+    public static final int SLOT_X = PresetLayout.SLOT_X;
     /** Slot Y offset within each row (relative to row top). */
-    public static final int SLOT_Y_OFFSET = 8;
+    public static final int SLOT_Y_OFFSET = PresetLayout.SLOT_Y_OFFSET;
     /** Distance from slot 0 left edge to slot 1 left edge. */
-    public static final int SLOT_SPACING_X = 26;
+    public static final int SLOT_SPACING_X = PresetLayout.SLOT_SPACING_X;
     /** Standard inventory slot size. */
     public static final int SLOT_SIZE = 16;
     /** Height of the header segment. */
-    public static final int HEADER_H = 36;
+    public static final int HEADER_H = PresetLayout.HEADER_H;
     /** Height of each row segment. */
-    public static final int ROW_H = 31;
+    public static final int ROW_H = PresetLayout.ROW_H;
     /** Panel X offset from leftPos: panelX = leftPos + PANEL_OFFSET = leftPos - 71. */
-    public static final int PANEL_OFFSET = 40 - 111; // = -71
+    public static final int PANEL_OFFSET = PresetLayout.PANEL_OFFSET;
 
     private static final int COPY_BTN_X = 55;
     private static final int PASTE_BTN_X = 75;
@@ -107,7 +108,7 @@ public class FrequencyPresetPanel {
     private static final int PASTE_BTN_HOVER_UV_H = 18;
 
     // ==================== 面板尺寸 ====================
-    public static final int PANEL_WIDTH = 111;
+    public static final int PANEL_WIDTH = PresetLayout.PANEL_WIDTH;
     public static final int PANEL_HEIGHT = HEADER_H + FrequencyPresetData.PRESET_COUNT * ROW_H + FOOTER_H;
 
     // ==================== 纹理资源 ====================

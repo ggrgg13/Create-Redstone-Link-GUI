@@ -13,10 +13,10 @@ tracker** — tick items as they land, per the rules in [`README.md`](README.md)
 | 0 | Correctness & safety | 5 | 5 | **Done** |
 | 0.5 | Audit inherited assumptions | 5 | 1 | **In progress** |
 | 1 | Robustness & observability | 5 | 5 | **Done** |
-| 2 | Consolidation & cleanup | 6 | 2 | **In progress** |
+| 2 | Consolidation & cleanup | 6 | 4 | **In progress** |
 | 3 | Test coverage | 4 | 2 | **In progress — headless tier landed** |
 | 4 | Release & ecosystem | 5 | 2 | Backlog |
-| — | **Total** | **30** | **17** | |
+| — | **Total** | **30** | **19** | |
 
 Effort: **S** ≤ 1 h · **M** ≈ half day · **L** ≥ 1 day.
 
@@ -595,6 +595,17 @@ impossible to drift.
 **Acceptance.** Changing a slot offset is a one-line edit, and slots still land where they
 render.
 
+**Delivered.** `common.menu.PresetLayout` owns the geometry and derives the menu's values from the
+panel's (`SLOT_X_START = PANEL_OFFSET + SLOT_X`, `SLOT_Y_START = 8 + HEADER_H + SLOT_Y_OFFSET`,
+`SLOT_SPACING_Y = ROW_H`). `AbstractLinkMenu` no longer restates numbers and the "MUST MATCH"
+block is gone; `FrequencyPresetPanel` reads the same constants instead of defining its own.
+
+The panel's leading `8` for Y is now an explicit term in `SLOT_Y_START` with a comment saying
+what it is — the panel's own top offset, which the old comment referred to without naming.
+
+**Acceptance.** Changing a slot offset is a one-line edit, and slots still land where they
+render. → Satisfied for the offsets; the values themselves are unchanged, so nothing moved.
+
 ---
 
 ### REF-08 · Generic reflective invoke helper — **S**
@@ -608,6 +619,15 @@ helpers (`callMethod`, `callIntMethod`, `callBooleanMethod`, `callStackMethod`).
 chain, with the typed variants expressed as thin wrappers if still wanted.
 
 **Acceptance.** ~80 lines removed; screen interception behaviour unchanged.
+
+**Delivered.** One `invoke(Class<?>, Object, String, Class<T>, T fallback)` that walks the
+superclass chain iteratively, replacing `callMethod` / `callIntMethod` / `callBooleanMethod` /
+`callStackMethod`. Call sites use boxed types (`Integer.class`, `Boolean.class`) so the single
+generic form covers primitives. Failures are logged at debug rather than dropped, so a TinyCreate
+rename is visible instead of just returning the fallback.
+
+Behaviour is unchanged, including the quirk that a method returning the wrong type yields the
+fallback.
 
 ---
 
