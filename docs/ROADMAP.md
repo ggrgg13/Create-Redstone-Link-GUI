@@ -11,12 +11,12 @@ tracker** — tick items as they land, per the rules in [`README.md`](README.md)
 | Phase | Theme | Items | Done | Status |
 |---|---|---|---|---|
 | 0 | Correctness & safety | 5 | 5 | **Done** |
-| 0.5 | Audit inherited assumptions | 5 | 2 | **In progress** |
+| 0.5 | Audit inherited assumptions | 5 | 4 | **In progress — AUD-05 left** |
 | 1 | Robustness & observability | 5 | 5 | **Done** |
 | 2 | Consolidation & cleanup | 6 | 6 | **Done** |
 | 3 | Test coverage | 4 | 3 | **In progress — TST-04 left** |
 | 4 | Release & ecosystem | 5 | 3 | **In progress — REL-04/05 left** |
-| — | **Total** | **30** | **24** | |
+| — | **Total** | **30** | **26** | |
 
 Effort: **S** ≤ 1 h · **M** ≈ half day · **L** ≥ 1 day.
 
@@ -346,7 +346,7 @@ whether a presence-check-plus-direct-call alternative is preferred for new integ
 
 ### AUD-03 · Re-examine the server-authority and optimistic-client rules — **S**
 
-- [ ] **Status** — todo
+- [x] **Status** — done (1.21.1-1.9.2) — **invariant confirmed; the optimistic write narrowed**
 
 **The assumption.** The server is authoritative for frequencies and presets; the only permitted
 client-side write is optimistic block state for immediate visual feedback (invariant 3).
@@ -362,14 +362,41 @@ nothing after Copy (`BUG-01` is a symptom of under-syncing, not over-authority).
 block state afterwards. Do the same with a factory gauge attached. Then test the alternative:
 remove the optimistic write and measure the perceived latency.
 
+**Result.** The client-side half of this experiment (rapid toggle + disconnect, gauge attached,
+perceived latency) needs a running client and was **not** performed — recording that plainly
+rather than implying otherwise; it is `TEST-PROCEDURE` row F3.
+
+What the code does confirm:
+
+- **The strict-authority half is right and was never over-applied.** Frequencies and presets flow
+  server-ward through payloads, and the client renders from synced state. `BUG-01` was the
+  opposite problem — *under*-syncing (no server→client packet existed at all), now fixed, which
+  strengthens rather than weakens the invariant.
+- **The optimistic write became a genuine latch risk, but not for the reason predicted.** It is
+  not server rejection or gauge mapping: it is **SEC-01**. A denied toggle is dropped silently
+  server-side — no reply packet — so the client's optimistic flip is never corrected until some
+  unrelated block update touches that position. Before the permission gates existed the payload
+  always applied, so the two changes interacted badly.
+
+**Change made.** The optimistic flip now runs only when `PayloadGuards.canEdit` passes locally;
+the packet is still always sent, because only the server may decide and the client's view of spawn
+protection is not trustworthy. This fails safe in both directions: a client that wrongly believes
+it is denied merely loses the instant feedback (the server's update arrives normally), and a
+client that wrongly believes it is allowed behaves exactly as before.
+
+**Outcome.** Invariant 3 stands, with the optimistic write documented as a bounded exception and
+its one real risk closed. The remaining exposure is a client that mispredicts — same as any
+optimistic UI.
+
 **Acceptance.** Either invariant 3 is confirmed with the optimistic write documented as a known
-risk, or the widget is changed to a pending-state model and the invariant is rewritten.
+risk, or the widget is changed to a pending-state model. → Confirmed **and** narrowed; no
+pending-state model needed.
 
 ---
 
 ### AUD-04 · Re-examine `mod_version` as the network protocol version — **S**
 
-- [ ] **Status** — todo
+- [x] **Status** — done (1.21.1-1.9.2) — **kept, with the trigger to revisit recorded**
 
 **The assumption.** Using `mod_version` as the `PayloadRegistrar` protocol version is correct,
 so a version bump is always a protocol break (invariant 2).
@@ -382,8 +409,27 @@ version bump silently desyncs. The current rule cannot express either case.
 what a mismatched protocol string actually does (hard disconnect? silent reject?). Then decide
 between keeping it, adding an explicit `PROTOCOL_VERSION` constant, or dropping the argument.
 
+**Result.** From the `PayloadRegistrar` source in NeoForge 21.1.219: the version is passed through
+to `NetworkRegistry.register` for every payload, and *"on Neo-Neo connections, the connection will
+only succeed if all registered payloads have the same version"*. So a mismatch is a **hard
+connection failure**, not a silent desync — the failure mode is loud and early, which is the good
+half of the trade.
+
+**Was it deliberate?** Yes, in origin: the constructor reads the version from the injected
+`ModContainer` rather than the MDK template's hardcoded `"1"`, and says where it came from. It is
+also *correct in effect so far*: every release has changed the payload set — 1.9.0 added the
+preset packets, 1.9.1 added the TinyCreate and CPS ones, this work adds `preset_sync` — so
+requiring both sides to run the same build has never been wrong.
+
+**Decision: keep.** The cost only appears for a release that changes no payload, and there has not
+been one. The revisit trigger is recorded in the code where the value is set: the first cosmetic
+release should split out a `PROTOCOL_VERSION` constant bumped only on wire changes. Introducing it
+now would add a second version to keep in step in exchange for compatibility that nothing has
+needed.
+
 **Acceptance.** A stated rationale in `AGENTS.md` and, if the constant is introduced, a note in
-the changelog telling users that old client/new server pairs must match.
+the changelog. → Rationale added to `AGENTS.md` invariant 2, plus a code comment at the
+assignment; no constant introduced, so no changelog entry needed.
 
 ---
 

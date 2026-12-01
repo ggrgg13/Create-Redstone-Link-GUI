@@ -50,6 +50,18 @@ public class CreateRedstoneLinkGUI {
     // FML will recognize some parameter types like IEventBus or ModContainer and pass them in automatically.
     public CreateRedstoneLinkGUI(IEventBus modEventBus, ModContainer modContainer) {
         // Read the mod version from the injected ModContainer (sourced from gradle.properties via neoforge.mods.toml)
+        //
+        // This is also the network protocol version: PayloadRegistrar's version string is checked
+        // during the NeoForge handshake, and a mismatch fails the connection outright. So two
+        // players on different builds of this mod cannot play together even if the difference is
+        // a translation string.
+        //
+        // That is deliberate, not a template artifact (see ROADMAP AUD-04). Every release so far
+        // has changed the payload set - 1.9.0 added the preset packets, 1.9.1 added the TinyCreate
+        // and CPS ones, and the preset sync payload is new here - so requiring the same build has
+        // been the correct default: a mismatched pair would desync the GUI rather than misrender
+        // it. Revisit this the first time a release changes no payload shape; at that point a
+        // separate PROTOCOL_VERSION constant would let a cosmetic release interoperate.
         this.networkProtocol = modContainer.getModInfo().getVersion().toString();
         
         // Register attachment types

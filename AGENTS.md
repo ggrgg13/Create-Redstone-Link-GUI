@@ -156,7 +156,7 @@ com.ggrgg.createredstonelinkgui
 ├── Config / ClientConfig          ModConfigSpec holders
 ├── common/                        SERVER-SAFE. Must never import a client-only class.
 │   ├── menu/                      4 MenuTypes + AbstractLinkMenu (layout, ghost slots)
-│   ├── network/                   11 CustomPacketPayloads, all client→server today
+│   ├── network/                   12 CustomPacketPayloads: 11 client→server, 1 server→client
 │   ├── preset/                    player attachment storage + ClipboardCloneable bridge
 │   ├── <X>Helper / <X>Compatibility optional-mod bridges (reflection lives here)
 ├── client/                        client-only screens, widgets, input handlers
@@ -203,13 +203,25 @@ break this mod — check it before every change under `common/`.
    sides. Do not weaken this to a dist check.
 
 2. **`mod_version` is the network protocol version.** It is passed to
-   `event.registrar(networkProtocol)`. Changing it is a protocol break — it must match between
-   client and server. Do not bump it casually mid-development; note the consequence in the
-   changelog when you do.
+   `event.registrar(networkProtocol)` and checked during the NeoForge handshake: a mismatch is a
+   **hard connection failure**, not a silent desync. Changing it is therefore a protocol break —
+   it must match between client and server, and users on different builds cannot play together.
+
+   *(Verified — AUD-04. Deliberate, and correct in effect so far: every release has changed the
+   payload set, so lockstep has been the right requirement. The cost only appears for a release
+   that changes no payload. When that happens, split out a `PROTOCOL_VERSION` constant bumped only
+   on wire changes — do not do it speculatively.)*
 
 3. **Server is authoritative for frequencies and presets.** Client edits go through payloads.
    Client-side block-state writes are only acceptable as immediate visual feedback that the
-   server corrects (see the S/R toggle widget). *(Unaudited — see `AUD-03`.)*
+   server corrects — and only where the client already knows the edit is permitted. The S/R
+   toggle is the one example: it flips the local block state for zero-latency feedback, but only
+   after `PayloadGuards.canEdit` passes locally, because a denied payload sends no reply and the
+   optimistic flip would otherwise latch a state the server never had. *(Verified — AUD-03.)*
+
+   That is the boundary: an optimistic write is fine when the server's correction is guaranteed
+   to arrive. If a denial can be silent, either do not write optimistically or add a pending
+   state that expires.
 
 4. **Preset data lives in a player attachment.** Mutate it through `FrequencyPresetData`, never
    by hand-rolling NBT files.

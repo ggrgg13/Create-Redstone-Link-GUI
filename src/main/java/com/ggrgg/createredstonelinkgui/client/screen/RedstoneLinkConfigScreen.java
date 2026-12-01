@@ -3,6 +3,7 @@ package com.ggrgg.createredstonelinkgui.client.screen;
 import com.ggrgg.createredstonelinkgui.client.screen.widget.RedstoneLinkToggleWidget;
 import com.ggrgg.createredstonelinkgui.common.menu.RedstoneLinkMenu;
 import com.ggrgg.createredstonelinkgui.common.network.RedstoneLinkModeTogglePayload;
+import com.ggrgg.createredstonelinkgui.common.network.PayloadGuards;
 import com.simibubi.create.content.redstone.link.RedstoneLinkBlock;
 
 import net.minecraft.network.chat.Component;
@@ -54,15 +55,22 @@ public class RedstoneLinkConfigScreen extends AbstractLinkConfigScreen<RedstoneL
                 },
                 // Click: ask the server, then flip the client block state immediately for
                 // zero-latency feedback. The server's answer overwrites it moments later.
+                //
+                // The optimistic flip is skipped when the client already knows the edit will be
+                // refused (spectator, adventure mode). Otherwise a denied toggle would latch a
+                // state the server never had, and nothing would correct it - SEC-01 introduced
+                // exactly that case, because a denied payload now sends no reply. Sending the
+                // packet anyway is deliberate: only the server decides, and the client's view of
+                // spawn protection is not trustworthy.
                 () -> {
                     var pos = this.menu.getPos();
                     PacketDistributor.sendToServer(new RedstoneLinkModeTogglePayload(pos));
                     var level = this.minecraft.level;
-                    if (level != null) {
-                        var state = level.getBlockState(pos);
-                        if (state.getBlock() instanceof RedstoneLinkBlock) {
-                            level.setBlock(pos, state.cycle(RedstoneLinkBlock.RECEIVER), 0);
-                        }
+                    if (level == null || this.minecraft.player == null) return;
+                    if (!PayloadGuards.canEdit(this.minecraft.player, pos)) return;
+                    var state = level.getBlockState(pos);
+                    if (state.getBlock() instanceof RedstoneLinkBlock) {
+                        level.setBlock(pos, state.cycle(RedstoneLinkBlock.RECEIVER), 0);
                     }
                 }
             ));
