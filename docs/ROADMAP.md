@@ -1,0 +1,613 @@
+# Roadmap
+
+Work derived from [`CODE-REVIEW.md`](CODE-REVIEW.md). **This file is the live progress
+tracker** — tick items as they land, per the rules in [`README.md`](README.md).
+
+**Baseline:** `1.21.1-1.9.2` · MC 1.21.1 · NeoForge 21.1.1 · Create 6.0.10-280
+**Target:** `1.21.1-2.0.0` — server-safe, single-sourced, tested.
+
+## Dashboard
+
+| Phase | Theme | Items | Done | Status |
+|---|---|---|---|---|
+| 0 | Correctness & safety | 5 | 0 | **Open — do first** |
+| 0.5 | Audit inherited assumptions | 5 | 0 | **Open — start alongside Phase 0** |
+| 1 | Robustness & observability | 5 | 0 | Blocked on Phase 0 |
+| 2 | Consolidation & cleanup | 6 | 0 | Blocked on Phase 1 |
+| 3 | Test coverage | 3 | 0 | Backlog |
+| 4 | Release & ecosystem | 5 | 0 | Backlog |
+| — | **Total** | **29** | **0** | |
+
+Effort: **S** ≤ 1 h · **M** ≈ half day · **L** ≥ 1 day.
+
+Heading naming: `SEC` security · `AUD` assumption audit · `BUG` defect · `REF` refactor ·
+`POL` policy/process · `TST` testing · `REL` release.
+
+> **Why Phase 0.5 exists.** This mod was written some time ago, when the author was new to
+> Minecraft modding and agentic coding was far less capable than it is now. Much of the code
+> and, importantly, much of the accumulated wisdom in `AGENTS.md` — the Hard invariants, the
+> Reflection policy, the Failure handling rules — came from trial and error rather than
+> systematic verification, and has never been re-checked against the current toolchain and
+> mod versions. Some of it is surely right, some of it is probably over-cautious, and some of
+> it may simply be wrong. Phase 0.5 re-derives those rules from evidence. **Audit items are
+> ordered by how much other work depends on the answer**, so run them early: an `AUD` result
+> can invalidate or rescope later phases, and a rule that turns out to be false should stop
+> being enforced before it shapes new code.
+
+---
+
+## Phase 0 — Correctness & safety
+
+Ship-blockers. Nothing here is a refactor; each item is a small, verifiable change.
+
+### SEC-01 · Add permission gates to every payload handler — **S**
+
+- [ ] **Status** — todo
+
+**Problem.** All 11 handlers only check `distanceToSqr(...) > 64.0`. No `mayInteract`,
+`mayBuild` or `isSpectator` check exists anywhere in the tree. A spectator or adventure-mode
+player can relocate links, rewrite frequencies, toggle S/R mode and claim void links; region
+protection mods never get a chance to veto, because no vanilla block interaction occurs.
+
+**Change.** Add one shared guard in `common.network` (e.g. `PayloadGuards.canEdit(player, pos)`)
+and call it from every `handleServer`, immediately after the existing distance check:
+
+```java
+if (player.isSpectator()) return;
+if (!player.mayBuild()) return;
+if (!level.mayInteract(player, pos)) return;
+if (!level.isLoaded(pos)) return;
+```
+
+Apply to: `RedstoneLinkFrequencyPayload`, `RedstoneLinkModeTogglePayload`,
+`RedstoneLinkMovePayload`, `VoidLinkClaimPayload`, `OpenLinkMenuPayload`,
+`CopyToPresetPayload`, `PasteFromPresetPayload`, `TinyLinkFreqUpdatePayload`,
+`TinyLinkScreenSwapPayload`, `VectorThrusterFrequencyPayload`.
+`PresetSlotUpdatePayload` writes only the sender's own attachment — exempt from the block
+check, but still reject spectators.
+
+**Acceptance.** In adventure mode, and as a spectator, every one of these actions is a no-op;
+in creative/survival as a normal player nothing changes. Verified in a dev client against a
+dedicated server.
+
+---
+
+### SEC-02 · Decide and implement the protection-mod contract — **S**
+
+- [ ] **Status** — todo
+
+**Problem.** Even with SEC-01, third-party protection mods that hook `BlockEvent.BreakEvent`
+/ `PlayerInteractEvent` cannot veto our server-side edits, because we never fire a vanilla
+block event for moves.
+
+**Change.** For the move path specifically, fire a `BlockEvent.BreakEvent` on the source
+position (or document explicitly that the feature intentionally bypasses protection mods and
+let server owners disable it with a config flag). Prefer the config flag plus a documented
+limitation over a half-working event hack. Record the outcome in the Decision log below.
+
+**Acceptance.** Either the move respects a protection mod that cancels `BreakEvent`, or the
+limitation is stated in `README.md` and gated behind `MOVE_RANGE = 0`-style disabling.
+
+---
+
+### BUG-01 · Sync presets from server to client — **M**
+
+- [ ] **Status** — todo
+
+**Problem.** There is no server→client packet in the mod. The panel renders from the client
+attachment; Copy writes only on the server; `FrequencyPresetData#toTagList` / `#fromTagList`
+exist for sync and are never called. Copy→Paste cannot round-trip in a session.
+
+**Change.** Add `PresetSyncPayload` (server→client, `toTagList`-shaped) registered with
+`registrar.playToClient(...)` in `CreateRedstoneLinkGUI#registerPackets`. Send it after every
+server-side preset mutation: `CopyToPresetPayload`, `PasteFromPresetPayload`,
+`PresetSlotUpdatePayload`, and on menu open (`OpenLinkMenuPayload`, `TinyLinkScreenSwapPayload`)
+so a freshly opened GUI shows authoritative state. Apply via `fromTagList` on the client.
+
+**Acceptance.** Copy on row 1 immediately enables Paste on row 1 without closing the GUI;
+presets survive a re-login; two clients see each other's presets change after a Copy.
+
+---
+
+### BUG-02 · Guard the `FACING` reads in the move path — **S**
+
+- [ ] **Status** — todo
+
+**Problem.** `getValue(BlockStateProperties.FACING)` is called inside the `hasGaugeConnection`
+branch of both the payload handler and the client-side move handler. Void-link and
+vector-thruster blocks are not guaranteed to have `FACING` → `IllegalArgumentException` inside
+the enqueued task.
+
+**Change.** Reuse the `hasProperty` pattern already used earlier in the same file; bail out
+with an "invalid target" result when the property is absent on either state.
+
+**Acceptance.** Moving a gauge-connected block that lacks `FACING` produces no exception and
+no move, instead of an error in the log.
+
+---
+
+### BUG-03 · Fix the double close callback in `SymbolPickerScreen` — **S**
+
+- [ ] **Status** — todo
+
+**Problem.** `mouseClicked` calls `onClose()` on pick but never closes the screen; `removed()`
+then calls `onClose()` again on dismissal → two open-menu packets, and the picker lingers until
+the server round-trips.
+
+**Change.** On pick: apply the value locally, call `Minecraft.getInstance().setScreen(null)`,
+and let `removed()` own the reopen. Remove the `onClose()` call from `mouseClicked`.
+
+**Acceptance.** Picking a symbol sends exactly one reopen packet (verify with a packet log),
+and the picker disappears immediately.
+
+---
+
+## Phase 0.5 — Audit inherited assumptions
+
+Re-derive, from evidence, the rules this project has been living by. Every item here has the
+same shape: **state the assumption, design an experiment that could falsify it, run the
+experiment, then either promote it to a verified rule or delete it.** A deleted rule is a
+successful audit, not a failure.
+
+Each audit closes by updating `AGENTS.md` (removing the *(Unaudited)* marker or rewriting the
+rule) and recording the outcome in the Decision log below. Audit findings that contradict
+`CODE-REVIEW.md` get an entry in that file's *Amendments* section.
+
+### AUD-01 · Re-verify the `TinyRedstoneLink` method-table invariant — **M**
+
+- [ ] **Status** — todo
+
+**The assumption.** Any `getDeclaredMethod` / `getMethod` / method iteration on
+`TinyRedstoneLink` forces `PoseStack` to load, which throws on a dedicated server; therefore all
+access must go through the `linkProvider` field and `RedstoneLinkProvider` only
+(`AGENTS.md` invariant 1, comment in `TinyRedstoneCreateCompatibility`).
+
+**Why it may not hold.** This was concluded under an older TinyCreate build, an older JDK and an
+older class-loading path. Modern JVM lazy loading, `Dist`-gated call sites, or a newer
+TinyCreate that no longer references `PoseStack` in `render(...)`'s signature could make the
+rule obsolete. It also may be *narrower* than stated: the failure may only occur on the
+**server**, meaning client-side method-table access is perfectly safe.
+
+**Experiment.** Run a dedicated `runServer` with TinyCreate installed. In a scratch gametest or
+a temporary command, (a) `Class.forName` the link class, (b) iterate `getDeclaredMethods()`,
+(c) call one non-render method. Record which step, if any, throws, and whether the stack trace
+names `PoseStack`. Repeat each step on `runClient` for contrast.
+
+**Outcome options.** Rule holds as written · rule narrows to *server-side only* · rule dies and
+the compatibility class can be simplified to direct calls.
+
+**Acceptance.** A documented result with the exact failing step and stack trace, and
+`AGENTS.md` updated to match.
+
+---
+
+### AUD-02 · Re-verify the reflection policy — **S**
+
+- [ ] **Status** — todo
+
+**The assumption.** Reflection is acceptable for optional mods but never for Create; the
+lazily-initialised `check()` pattern is the right shape; `Class.forName` guarding is sufficient.
+
+**Why it may not hold.** The Create half was spot-checked against Create 6.0.10-280 sources
+during the baseline review (`setFrequency`, `notifySignalChange`, `Frequency#getStack` are
+public) — but only at that one version, and it will drift on the next bump (`REL-01`). The
+"lazy `check()` is sufficient" half is unexamined: it says nothing about *thread safety*
+(`LinkBehaviour` is touched from enqueued tasks), *class-loading order* (helpers may be probed
+before an optional mod finishes loading), or whether a **soft dependency** via
+`IModBusEvent` / `ModList` presence checks would remove the need for reflection entirely.
+
+**Experiment.** (1) Re-run the public-signature check via `javap` against the pinned and the
+latest 1.21.1 Create jars. (2) For one optional mod, compare the current reflective bridge with
+a `ModList.get().isLoaded(...)`-gated direct call, and note which is simpler and which fails
+more safely when absent. (3) Confirm or refute that `check()` can be reached concurrently.
+
+**Acceptance.** Policy rewritten with an explicit statement of what reflection buys, and
+whether a presence-check-plus-direct-call alternative is preferred for new integrations.
+
+---
+
+### AUD-03 · Re-examine the server-authority and optimistic-client rules — **S**
+
+- [ ] **Status** — todo
+
+**The assumption.** The server is authoritative for frequencies and presets; the only permitted
+client-side write is optimistic block state for immediate visual feedback (invariant 3).
+
+**Why it may not hold.** The optimistic write in `RedstoneLinkToggleWidget` may actually be a
+**bug source**: it mutates client block state without a server round-trip, and if the server
+rejects or alters the change (or a gauge/Sable sublevel mapping disagrees) the client can latch
+onto a state that never existed. Conversely, the strict-authority half may be over-applied —
+the frequency slots render from server state, which is precisely why the preset panel shows
+nothing after Copy (`BUG-01` is a symptom of under-syncing, not over-authority).
+
+**Experiment.** Toggle a link rapidly and disconnect mid-round-trip; compare client and server
+block state afterwards. Do the same with a factory gauge attached. Then test the alternative:
+remove the optimistic write and measure the perceived latency.
+
+**Acceptance.** Either invariant 3 is confirmed with the optimistic write documented as a known
+risk, or the widget is changed to a pending-state model and the invariant is rewritten.
+
+---
+
+### AUD-04 · Re-examine `mod_version` as the network protocol version — **S**
+
+- [ ] **Status** — todo
+
+**The assumption.** Using `mod_version` as the `PayloadRegistrar` protocol version is correct,
+so a version bump is always a protocol break (invariant 2).
+
+**Why it may not hold.** This conflates two independent things. A patch release that changes no
+payload should not break client/server compatibility, and a payload change shipped without a
+version bump silently desyncs. The current rule cannot express either case.
+
+**Experiment.** Read the NeoForge `PayloadRegistrar` contract for this version and determine
+what a mismatched protocol string actually does (hard disconnect? silent reject?). Then decide
+between keeping it, adding an explicit `PROTOCOL_VERSION` constant, or dropping the argument.
+
+**Acceptance.** A stated rationale in `AGENTS.md` and, if the constant is introduced, a note in
+the changelog telling users that old client/new server pairs must match.
+
+---
+
+### AUD-05 · Re-examine the remaining conventions and this document's own claims — **M**
+
+- [ ] **Status** — todo
+
+**The assumption.** Everything else taken on trust: preset data belongs in a player attachment
+rather than a per-world saved-data store; `context.enqueueWork(...)` is required rather than
+merely conventional; the `common/`-must-stay-client-free rule is enforced by the toolchain in
+the way the architecture map implies; and — importantly — the Phase 0 findings in this roadmap
+are themselves correct.
+
+**Why it may not hold.** These were all adopted without comparison against alternatives, and the
+Phase 0 claims rest on static reading. `BUG-01` in particular (no server→client packet, so
+Copy→Paste cannot work) has not been reproduced at runtime and is the kind of claim that is
+easy to get wrong if a sync path exists that static reading missed.
+
+**Experiment.** (1) Reproduce or refute `BUG-01` on a dev client — highest priority, because two
+Phase 0 items depend on it. (2) Check whether an attachment's absence of `.sync(...)` is truly
+the only sync mechanism available in this NeoForge version. (3) Verify that adding a client
+import to a `common/` class actually breaks `runServer`, rather than assuming it.
+
+**Acceptance.** `BUG-01` confirmed or downgraded with evidence; `AGENTS.md` and
+`CODE-REVIEW.md` amended accordingly; any convention that survived is marked verified, and any
+that did not is deleted rather than left as folklore.
+
+---
+
+## Phase 1 — Robustness & observability
+
+### REF-01 · Replace Create reflection with the typed public API — **M**
+
+- [ ] **Status** — todo
+
+**Problem.** Create is a `required` dependency. `LinkBehaviour#setFrequency(boolean, ItemStack)`,
+`notifySignalChange()` and `Frequency#getStack()` are all **public** (verified against Create
+6.0.10-280 sources), yet `FrequencyHelper` reflects on all of them.
+
+**Change.** For `LinkBehaviour` use the typed API directly:
+- read: `behaviour.getNetworkKey().getFirst().getStack()` / `.getSecond().getStack()`
+- write: `behaviour.setFrequency(first, stack)`
+
+Keep reflection **only** for genuinely optional behaviours: `VoidLinkBehaviour` (Create
+Utilities), `VectorRedstoneLinkBehaviour` (CPS), TinyCreate internals, Sable companion.
+
+**Acceptance.** `FrequencyHelper` contains no `LinkBehaviour.class.getDeclaredField/getMethod`
+calls; frequency changes still re-key the network correctly (test: change frequency, confirm
+signal stops on the old key).
+
+---
+
+### REF-02 · Delete or make correct the `setFrequency` field fallback — **S**
+
+- [ ] **Status** — todo
+
+**Problem.** The fallback assigns `frequencyFirst` / `frequencyLast` directly and calls
+`notifySignalChange()`, skipping Create's `removeFromNetwork` / `addToNetwork` bookkeeping. If
+`setFrequency` is ever unavailable, links keep firing on the **old** frequency until chunk
+reload, silently.
+
+**Change.** After REF-01 there is no reason for a fallback on `LinkBehaviour` — delete it.
+If a fallback is kept for optional behaviours, replicate the full sequence or fail loudly.
+
+**Acceptance.** No code path can leave the network registry keyed to a stale frequency.
+
+---
+
+### REF-03 · Remove the duplicate network churn on frequency change — **S**
+
+- [ ] **Status** — todo
+
+**Problem.** The success path calls `setFrequency` *and* `notifySignalIfLink`, so
+`updateNetworkOf` runs twice; the payload handler then also calls `be.setChanged()` and
+`sendBlockUpdated(...)` although `setFrequency` already called `sendData()`.
+
+**Change.** Call `setFrequency` once, drop `notifySignalIfLink` for the Create path, and drop
+the redundant `sendBlockUpdated` from the payload handlers that already go through it.
+
+**Acceptance.** One network update per frequency change; behaviour unchanged in game.
+
+---
+
+### POL-01 · Make optional-integration failures observable — **M**
+
+- [ ] **Status** — todo
+
+**Problem.** 44 swallowed `catch (Exception|Throwable ignored) {}` blocks plus one raw
+`System.err.println` where a proper `LOGGER` already exists. A breaking update in any optional
+mod degrades to "nothing happens" with no log line.
+
+**Change.**
+- Route the `System.err` call through `CreateRedstoneLinkGUI.LOGGER`.
+- In every lazy `check()` / `init*Reflection()`, log **once** at `WARN` naming the mod, class,
+  and member that failed to resolve, e.g.
+  `LOGGER.warn("[VoidLink] Create Utilities present but VoidLinkBehaviour#canInteract missing — ownership checks disabled")`.
+- Keep silent catches only for genuinely expected absence (`ClassNotFoundException` when the
+  optional mod is not installed) — and at `DEBUG`, not swallowed.
+
+**Acceptance.** Removing/renaming a method in a stubbed optional mod produces exactly one
+`WARN` per failed resolution at startup and never a silent no-op.
+
+---
+
+### BUG-04 · Resolve the relocate-vs-open click race — **S**
+
+- [ ] **Status** — todo
+
+**Problem.** `ClientClickHandler` does not check `RedstoneLinkMoveHandler.isActive()`, while
+the other subscriber does. Both listen to `InputEvent.InteractionKeyMappingTriggered` at
+default priority, so with the opposite registration order one right-click can both open a GUI
+and commit a move.
+
+**Change.** Either guard `ClientClickHandler` with `if (RedstoneLinkMoveHandler.isActive()) return;`
+or give the two handlers explicit priorities and document the intended order.
+
+**Acceptance.** While in relocate mode, right-click only ever performs the move; single-click
+tests in both enabled/disabled config combinations confirm no double effect.
+
+---
+
+## Phase 2 — Consolidation & cleanup
+
+### REF-04 · Single source for the frequency-symbol item list — **S**
+
+- [ ] **Status** — todo
+
+**Problem.** The 71-entry symbol list is duplicated in `SymbolPickerScreen`, `AddonJEIPlugin`
+and `AddonEMIPlugin`.
+
+**Change.** One `FrequencySymbols` constant class (`common` or `compat.frequency`), imported by
+all three. Also replace the magic `row < 4` loops with `FrequencyPresetData.PRESET_COUNT` in
+the JEI and EMI drag-drop handlers.
+
+**Acceptance.** The list appears once in the tree; grep for `symbol_a_small` returns one hit.
+
+---
+
+### REF-05 · One toggle widget instead of two — **S**
+
+- [ ] **Status** — todo
+
+**Problem.** `RedstoneLinkToggleWidget` and a private copy inside `TinyRedstoneLinkConfigScreen`
+are ~110 lines each, differing only in the state source and the click action.
+
+**Change.** Parameterize the widget with a `BooleanSupplier isReceiver` + a `Consumer`/`Runnable`
+click action (the redstone variant already uses the supplier pattern). Delete the private copy.
+
+**Acceptance.** Behaviour identical on both screens; only one implementation exists.
+
+---
+
+### REF-06 · Collapse the IDE-integration boilerplate — **S**
+
+- [ ] **Status** — todo
+
+**Problem.** Four anonymous `IGuiContainerHandler<…>` bodies in JEI and four near-identical
+`addExclusionArea` lambdas in EMI repeat the same two lines.
+
+**Change.** One generic helper that takes the screen class and reads `blockPreviewBounds` /
+`presetPanelBounds` off `AbstractLinkConfigScreen`.
+
+**Acceptance.** Adding a fifth screen type requires one registration line, not a new block.
+
+---
+
+### REF-07 · Move preset layout constants behind a shared class — **M**
+
+- [ ] **Status** — todo
+
+**Problem.** `AbstractLinkMenu` restates `FrequencyPresetPanel` layout values (`-65`, `52`,
+`26`, `31`) with a "MUST MATCH" comment. The comment's reasoning is correct — common code
+cannot reference a client-only class — but the duplication is still a silent-drift trap.
+
+**Change.** Introduce a client-free `PresetLayout` class holding the panel geometry; have both
+the menu and the panel read from it. Remove the "MUST MATCH" warning once it is structurally
+impossible to drift.
+
+**Acceptance.** Changing a slot offset is a one-line edit, and slots still land where they
+render.
+
+---
+
+### REF-08 · Generic reflective invoke helper — **S**
+
+- [ ] **Status** — todo
+
+**Problem.** `TinyLinkScreenHandler` contains four near-identical recursive reflection
+helpers (`callMethod`, `callIntMethod`, `callBooleanMethod`, `callStackMethod`).
+
+**Change.** One `invoke(Class<?>, Object, String, Class<T>, T fallback)` walking the superclass
+chain, with the typed variants expressed as thin wrappers if still wanted.
+
+**Acceptance.** ~80 lines removed; screen interception behaviour unchanged.
+
+---
+
+### REF-09 · Delete dead code — **S**
+
+- [ ] **Status** — todo
+
+**Problem.** ~150 lines of unreachable surface, most misleadingly a set of fallback drawing
+helpers that imply a rendering path that does not exist.
+
+**Remove:** the entire `ClientHooks` class; `VoidLinkMenu#getBehaviourRaw`;
+`FrequencyPresetPanel#isTextureAvailable` (hardcoded `true`), `#drawSlotBackground`,
+`#drawButton`, `#getBounds`, `#getBgOffsetX`, `#getPanelX`, `#getPanelY`, `#getLinkPos`;
+`TinyRedstoneCreateCompatibility#isTransmitter`.
+
+**Acceptance.** Build clean, no references in the tree, no behaviour change.
+
+---
+
+## Phase 3 — Test coverage
+
+### TST-01 · Unit tests for payload validation — **M**
+
+- [ ] **Status** — todo
+
+**Problem.** There is a `gameTestServer` run config and zero tests. Most payload validation is
+pure logic (index bounds, distance, side-key parsing, preset index clamping) and is the cheapest
+thing to cover.
+
+**Change.** Add a `src/test` source set with JUnit 5 and split the coverage deliberately:
+
+*Pure JVM — no Minecraft bootstrap:*
+- negative/overflow `presetIndex`, `slotIndex` outside `{0,1}`
+- the distance predicate at exactly 64.0 and 64.0 + ε
+- empty `sideKey` vs unknown `sideKey` dispatch
+- layout arithmetic (once REF-07 extracts `PresetLayout`: slot X/Y from row/col)
+
+*Requires registries — needs `Bootstrap.bootStrap()` in the test setup:*
+- `FrequencyPresetData` NBT round-trip via `serializeNBT` / `deserializeNBT`
+- payload `StreamCodec` encode/decode over a `RegistryFriendlyByteBuf`
+
+Do not pretend the second group is pure JVM: `ItemStack` needs a bootstrapped registry, so those
+tests pay a one-off startup cost and can break on a vanilla data change.
+
+**Acceptance.** `./gradlew test` runs in CI and passes for both groups.
+
+---
+
+### TST-02 · Gametests for the flat-world paths — **M**
+
+- [ ] **Status** — todo
+
+**Problem.** `gameTestServer` is wired up and unused.
+
+**Change.** Add gametests under the modid namespace for the paths that do not need a GUI:
+placing a link, setting a frequency through the handler, moving a link into valid and
+obstructed targets, and the gauge-constrained move rejection.
+
+**Acceptance.** `runGameTestServer` passes headless in CI.
+
+---
+
+### TST-03 · Convert `TestProcedure.md` into the tracked verification record — **S**
+
+- [ ] **Status** — todo
+
+**Problem.** The manual procedure lives at repo root and is not tied to roadmap items.
+
+**Change.** Move it under `docs/TEST-PROCEDURE.md`, and annotate each section with the roadmap
+IDs it verifies so a phase can be signed off by walking its sections.
+
+**Acceptance.** Every Phase 0–2 item references at least one procedure section.
+
+---
+
+## Phase 4 — Release & ecosystem
+
+### REL-01 · Bump and pin the NeoForge line — **S**
+
+- [ ] **Status** — todo
+
+**Problem.** `neo_version = 21.1.1` is the first 1.21.1 build; the line is at 21.1.249.
+
+**Change.** Raise to a current 21.1.x release, re-run the build and the procedure, and keep the
+toml dependency range as `[${neo_version},)`.
+
+**Acceptance.** Builds and runs with no deprecation warnings introduced.
+
+---
+
+### REL-02 · Make JEI testable in dev — **S**
+
+- [ ] **Status** — todo
+
+**Problem.** JEI is `compileOnly` with no `localRuntime`, while EMI gets `runtimeOnly`. The JEI
+plugin cannot be exercised in a dev client — plausibly why the JEI and EMI code was written twice.
+
+**Change.** Add `localRuntime "mezz.jei:jei-${minecraft_version}-neoforge:${jei_version}"`.
+
+**Acceptance.** `runClient` loads JEI and the ghost-ingredient handler can be tested.
+
+---
+
+### REL-03 · Fix the changelog — **S**
+
+- [ ] **Status** — todo
+
+**Problem.** Two `1.21.1-1.9.1` headings and no `1.21.1-1.9.2` entry, while the build ships 1.9.2.
+
+**Change.** Correct the duplicate heading, add the missing 1.9.2 entry, and from now on add the
+entry in the same commit as the version bump.
+
+**Acceptance.** Headings are unique and ordered; the newest heading matches `mod_version`.
+
+---
+
+### REL-04 · Ship a texture variant instead of painting over the Move icon — **S**
+
+- [ ] **Status** — todo
+
+**Problem.** `TinyRedstoneLinkConfigScreen#renderBg` fills a rectangle over the Move glyph baked
+into the shared overlay texture.
+
+**Change.** Add a `redstone_link_no_move.png` variant and use it for the Tiny screen.
+
+**Acceptance.** No `graphics.fill` covering UI artwork remains.
+
+---
+
+### REL-05 · Final polish pass — **S**
+
+- [ ] **Status** — todo
+
+- Clamp the preset panel X so it never leaves the screen at narrow widths / GUI scale 1.
+- Make `AbstractLinkMenu#stillValid` distance-based instead of `return true`.
+- Remove the leftover template logging ("HELLO FROM CLIENT SETUP" + player name) from
+  `CreateRedstoneLinkGUIClient`.
+- Drop the pointless `setChanged()` / `sendBlockUpdated` from the open-menu path.
+- Add `container.createredstonelinkgui.vector_thruster_link_menu` to `zh_cn`.
+- Replace the four hardcoded `"createredstonelinkgui"` strings in `DeferredRegister.create`
+  with `CreateRedstoneLinkGUI.MODID`.
+- Add a simple per-connection rate limit on `PresetSlotUpdatePayload`.
+
+**Acceptance.** Grep for the removed strings returns nothing; build clean.
+
+---
+
+## Decision log
+
+| ID | Decision | Rationale |
+|---|---|---|
+| — | Reflection retained for optional mods only | Create Utilities, CPS, TinyCreate and Sable cannot be compile dependencies; Create itself is `required` and must use its public API. |
+| — | `LinkBehaviour` field fallback removed rather than repaired | Silently wrong frequency > hard failure. See REF-02. |
+| — | Phase 0 ordered before all refactoring | The security and preset-sync defects affect real users; cleanup does not. |
+| — | Inherited rules treated as hypotheses, not law | The mod predates the author's modding experience and current tooling; Phase 0.5 exists to re-derive the `AGENTS.md` invariants from evidence. A rule that fails audit is deleted, not preserved. |
+| — | Phase 0 and Phase 0.5 run in parallel | Phase 0 items are independent of the audits, but an audit result can rescope Phase 1+, so audits must not wait behind cleanup. |
+
+## Open questions
+
+1. Does the preset panel bug reproduce on a dev client as described, or is there a sync path
+   not obvious from static reading? Confirm before/after for BUG-01's changelog entry.
+   **Owned by AUD-05** — resolve there before BUG-01 is implemented.
+2. Should the move feature bypass protection mods by design (documented limitation) or integrate
+   with `BlockEvent.BreakEvent`? Resolve as SEC-02.
+3. Keep `PRESET_COUNT = 4`, or make the row count configurable? Decide before REF-07 so the
+   layout class is designed once.
+4. Does the `TinyRedstoneLink` method-table restriction apply on the client as well as the
+   server? If it is server-only, `TinyRedstoneCreateCompatibility` can be materially simplified.
+   Owned by AUD-01.
+5. Was `mod_version`-as-protocol-version a deliberate choice or an artifact of copying the MDK
+   template? Answer determines whether AUD-04 keeps or replaces it.
