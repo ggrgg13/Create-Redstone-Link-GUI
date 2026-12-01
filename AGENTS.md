@@ -104,6 +104,11 @@ Traps, all of which cost time to rediscover:
   throwaway `EmbeddedChannel` connection for this reason.
 - **A negative test proves nothing until you have seen it fail.** For permission and validation
   tests specifically, remove the check once and confirm the test goes red before believing it.
+- **Audit gametests no-op when their optional mod is absent**, so CI stays green. To reproduce one
+  locally, drop the jar into `run/mods` (gitignored) — that directory is the gametest game dir.
+  Example: `TinyCreateAuditGameTests` needs TinyCreate 1.3.1 + Tiny Redstone 6.1.6 from Modrinth,
+  and asserts that `TinyRedstoneLink`'s method table still throws server-side. A *failing* audit
+  test is the signal that the rule it guards has died.
 - **Gametests run on the server thread**, so a handler's `context.enqueueWork(...)` can be run
   inline by a fake `IPayloadContext`; see `FakePayloadContext`.
 - Payload codecs are transport and accept any int. Validation lives in `handleServer`, so test it
@@ -178,12 +183,24 @@ break this mod — check it before every change under `common/`.
 > file and the roadmap's **Decision log** in the same change. Do not preserve a rule just
 > because it is written here.
 
-1. **Never access `TinyRedstoneLink`'s method table.** Being a client class, any
-   `getDeclaredMethod` / `getMethod` / method iteration over it forces `PoseStack` to load and
-   throws on a dedicated server. Access only the `linkProvider` **field**, and operate on
-   `RedstoneLinkProvider`, which has no client imports. This rule is documented in
-   `TinyRedstoneCreateCompatibility`; keep it there and keep obeying it. *(Unaudited — see
-   `AUD-01`.)*
+1. **Never access `TinyRedstoneLink`'s method table.** Any `getDeclaredMethod` / `getMethod` /
+   method iteration on `com.dfined.minecraft.create.TinyRedstoneLink` forces `PoseStack` to load,
+   which throws on a dedicated server. Access only the `linkProvider` **field**, and then operate
+   on `RedstoneLinkProvider`, which has no client imports. *(Verified — AUD-01.)*
+
+   Evidence, reproduced on 1.21.1 / NeoForge 21.1.219 / TinyCreate 1.3.1 via
+   `TinyCreateAuditGameTests`:
+
+   - `linkProvider` field read: **works** (`RedstoneLinkProvider`).
+   - `getDeclaredMethods()`: **throws** `RuntimeException: Attempted to load class
+     com/mojang/blaze3d/vertex/PoseStack for invalid dist DEDICATED_SERVER`.
+   - Control: `PoseStack`, `MultiBufferSource` and `RenderType` are each individually unloadable
+     server-side, so the failure is the dist cleaner doing its job, not anything TinyCreate-specific.
+
+   The restriction is **server-only** in principle — on a client those classes load fine and the
+   method table would be readable. It is stated as an absolute rule anyway, because branching on
+   dist to gain nothing would be strictly worse than the single field read that works on both
+   sides. Do not weaken this to a dist check.
 
 2. **`mod_version` is the network protocol version.** It is passed to
    `event.registrar(networkProtocol)`. Changing it is a protocol break — it must match between

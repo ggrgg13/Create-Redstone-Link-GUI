@@ -11,12 +11,12 @@ tracker** — tick items as they land, per the rules in [`README.md`](README.md)
 | Phase | Theme | Items | Done | Status |
 |---|---|---|---|---|
 | 0 | Correctness & safety | 5 | 5 | **Done** |
-| 0.5 | Audit inherited assumptions | 5 | 0 | **Open — start alongside Phase 0** |
+| 0.5 | Audit inherited assumptions | 5 | 1 | **In progress** |
 | 1 | Robustness & observability | 5 | 0 | Blocked on Phase 0 |
 | 2 | Consolidation & cleanup | 6 | 0 | Blocked on Phase 1 |
 | 3 | Test coverage | 4 | 2 | **In progress — headless tier landed** |
 | 4 | Release & ecosystem | 5 | 1 | Backlog |
-| — | **Total** | **30** | **8** | |
+| — | **Total** | **30** | **9** | |
 
 Effort: **S** ≤ 1 h · **M** ≈ half day · **L** ≥ 1 day.
 
@@ -243,7 +243,7 @@ rule) and recording the outcome in the Decision log below. Audit findings that c
 
 ### AUD-01 · Re-verify the `TinyRedstoneLink` method-table invariant — **M**
 
-- [ ] **Status** — todo
+- [x] **Status** — done (1.21.1-1.9.2) — **rule holds**
 
 **The assumption.** Any `getDeclaredMethod` / `getMethod` / method iteration on
 `TinyRedstoneLink` forces `PoseStack` to load, which throws on a dedicated server; therefore all
@@ -264,8 +264,31 @@ names `PoseStack`. Repeat each step on `runClient` for contrast.
 **Outcome options.** Rule holds as written · rule narrows to *server-side only* · rule dies and
 the compatibility class can be simplified to direct calls.
 
+**Result — rule holds.** Ran on the gametest server with TinyCreate 1.3.1 and Tiny Redstone
+6.1.6 installed (`run/mods`, gitignored). Probe: `TinyCreateAuditGameTests`, four gametests that
+no-op when TinyCreate is absent so CI stays green.
+
+| Step | Outcome |
+|---|---|
+| `Class.forName("com.dfined.minecraft.create.TinyRedstoneLink")` | loads |
+| `getDeclaredField("linkProvider")` | **works** → `RedstoneLinkProvider` |
+| `getDeclaredMethods()` | **throws** `RuntimeException: Attempted to load class com/mojang/blaze3d/vertex/PoseStack for invalid dist DEDICATED_SERVER` |
+| Control: load `PoseStack`, `MultiBufferSource`, `RenderType` | each throws — dist cleaner, not TinyCreate-specific |
+
+The failure lands exactly on the method table, and the control confirms the mechanism:
+`RuntimeDistCleaner` refuses client render types on a dedicated server, so resolving a signature
+that mentions them fails.
+
+**Narrower, but not worth acting on.** On the client those classes load, so client-side
+method-table access would be safe — the rule is server-only in principle. It stays absolute
+anyway: the `linkProvider` field read works on both sides, so a dist branch would add a second
+code path to gain nothing. Recorded in `AGENTS.md` with the evidence.
+
+Note also that TinyCreate 1.3.1 declares `neoforge >= 21.1.219` — this audit was only possible
+because of the REL-01 bump.
+
 **Acceptance.** A documented result with the exact failing step and stack trace, and
-`AGENTS.md` updated to match.
+`AGENTS.md` updated to match. → Done, both.
 
 ---
 
@@ -772,6 +795,8 @@ into the shared overlay texture.
 | — | `PresetSyncPayload.send` is guarded on `hasChannel` | NeoForge throws when a custom payload is sent to a connection that never negotiated it. Guards are the documented way to ship an optional server→client payload, so a client without the channel loses sync rather than crashing the server. |
 | — | Preset sync split into `create` / `applyTo` / `send` | Only `send` needs a live connection. Splitting lets a gametest drive the whole data path — mutate, build, encode/decode, apply — which is otherwise untestable without a client. |
 | — | SEC-02 solved with a config flag, not `BlockEvent.BreakEvent` | Firing a break event without breaking anything drives listeners that expect a real removal (drops, stats, neighbour updates), and the placement half would need `EntityPlaceEvent` to match. `moveRange = 0` disables relocating outright — enforced server-side and client-side — which is a working opt-out rather than a half-working veto hook. |
+| — | AUD-01: rule kept despite being server-only | The evidence shows client-side method-table access would be safe. The rule stays absolute because the `linkProvider` field read works on both sides — a dist branch would add a code path and gain nothing. Keeping the stricter rule is the cheaper correct answer, and it is now backed by a log line rather than folklore. |
+| — | Optional-mod audits run as gametests that no-op when the mod is absent | Lets the audit live in the repo as a standing regression check while CI (which installs no optional mods) stays green. Drop the jars into `run/mods` to reproduce. |
 
 ## Open questions
 
