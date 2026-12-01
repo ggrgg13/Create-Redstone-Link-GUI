@@ -123,9 +123,9 @@ public record RedstoneLinkMovePayload(BlockPos sourcePos, BlockPos targetPos, Di
             }
 
             if (hasGaugeConnection) {
-                Direction oldFace = sourceState.getValue(BlockStateProperties.FACING);
-                Direction newFace = newState.getValue(BlockStateProperties.FACING);
-                if (oldFace != newFace) return;
+                // A gauge may only move along its own surface. sameFace() rejects when either
+                // state has no FACING property, instead of throwing on the read.
+                if (!sameFace(sourceState, newState)) return;
             }
 
             if (!newState.canSurvive(level, targetPos)) return;
@@ -160,6 +160,30 @@ public record RedstoneLinkMovePayload(BlockPos sourcePos, BlockPos targetPos, Di
                 level.sendBlockUpdated(sourcePos, sourceState, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
             }
         });
+    }
+
+    /**
+     * Whether a move keeps the block on the same surface, i.e. its {@code FACING} is unchanged.
+     *
+     * <p>Vanilla block states do not all expose {@code FACING}: Create's redstone link does
+     * (via {@code WrenchableDirectionalBlock}), but a block from an optional mod that carries a
+     * {@code FactoryPanelSupportBehaviour} might not, and an unguarded {@code getValue} on such a
+     * state throws {@code IllegalArgumentException} from inside an enqueued payload task.
+     *
+     * <p>When either state lacks the property the surface cannot be proven unchanged, so this
+     * returns {@code false} and the caller rejects the move. Failing closed is deliberate: the
+     * alternative is moving a gauge-attached block to a different surface.
+     *
+     * <p>Shared with the client-side preview in {@code RedstoneLinkMoveHandler} so the highlight
+     * the player sees and the decision the server makes cannot drift apart.
+     */
+    public static boolean sameFace(BlockState sourceState, BlockState targetState) {
+        if (!sourceState.hasProperty(BlockStateProperties.FACING)
+            || !targetState.hasProperty(BlockStateProperties.FACING)) {
+            return false;
+        }
+        return sourceState.getValue(BlockStateProperties.FACING)
+            == targetState.getValue(BlockStateProperties.FACING);
     }
 
     private static BlockState copyNonOrientationProperties(BlockState target, BlockState source) {

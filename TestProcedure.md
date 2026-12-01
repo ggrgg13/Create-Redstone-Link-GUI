@@ -85,6 +85,7 @@
 | E4 | Middle-click on a **preset slot** that contains a frequency symbol. | Symbol picker opens for that preset slot. |
 | E5 | In the symbol picker for a preset slot, select a symbol. | Preset data updates and syncs to server. |
 | E6 | Middle-click on an **empty** preset slot. | Click is consumed (slot interaction), but picker does not open. |
+| E7 | Watch the log/network while picking a symbol from the picker. | The picker closes **immediately** and exactly **one** open-menu request is sent — not two, and no lingering screen. |
 
 ---
 

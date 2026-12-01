@@ -10,13 +10,13 @@ tracker** — tick items as they land, per the rules in [`README.md`](README.md)
 
 | Phase | Theme | Items | Done | Status |
 |---|---|---|---|---|
-| 0 | Correctness & safety | 5 | 1 | **Open — in progress** |
+| 0 | Correctness & safety | 5 | 3 | **Open — 2 left** |
 | 0.5 | Audit inherited assumptions | 5 | 0 | **Open — start alongside Phase 0** |
 | 1 | Robustness & observability | 5 | 0 | Blocked on Phase 0 |
 | 2 | Consolidation & cleanup | 6 | 0 | Blocked on Phase 1 |
 | 3 | Test coverage | 4 | 2 | **In progress — headless tier landed** |
 | 4 | Release & ecosystem | 5 | 1 | Backlog |
-| — | **Total** | **30** | **4** | |
+| — | **Total** | **30** | **6** | |
 
 Effort: **S** ≤ 1 h · **M** ≈ half day · **L** ≥ 1 day.
 
@@ -136,7 +136,7 @@ presets survive a re-login; two clients see each other's presets change after a 
 
 ### BUG-02 · Guard the `FACING` reads in the move path — **S**
 
-- [ ] **Status** — todo
+- [x] **Status** — done (1.21.1-1.9.2)
 
 **Problem.** `getValue(BlockStateProperties.FACING)` is called inside the `hasGaugeConnection`
 branch of both the payload handler and the client-side move handler. Void-link and
@@ -146,14 +146,32 @@ the enqueued task.
 **Change.** Reuse the `hasProperty` pattern already used earlier in the same file; bail out
 with an "invalid target" result when the property is absent on either state.
 
+**Delivered.** One shared predicate, `RedstoneLinkMovePayload#sameFace(BlockState, BlockState)`,
+used by both the server handler and the client preview — the two copies could otherwise drift and
+show the player a green highlight for a move the server then rejects. It returns `false` when
+either state lacks `FACING`, so the move fails closed.
+
+**Correction to the finding above.** This is *latent* hardening, not a confirmed live crash.
+Create's redstone link extends `WrenchableDirectionalBlock`, which adds `FACING`, so the ordinary
+gauge-attached link can never reach the unguarded read with a bad state. The branch is only a
+hazard for a block from an optional mod that carries a `FactoryPanelSupportBehaviour` without a
+`FACING` property — plausible, not demonstrated. The guard costs three lines and makes the failure
+mode unrepresentable, which is worth it either way; the review's "will throw" framing overstated
+what was proven.
+
 **Acceptance.** Moving a gauge-connected block that lacks `FACING` produces no exception and
-no move, instead of an error in the log.
+no move, instead of an error in the log. Four gametests in `LinkMoveGameTests` assert the
+predicate directly — including that `getValue(FACING)` on a non-directional state really does
+throw, so the premise is pinned rather than assumed — plus one that a placed redstone link always
+exposes `FACING`, so the guard cannot silently break the case it was added to protect. Reaching
+the branch end to end needs a factory panel wired to a link, which is more Create machinery than
+the check justifies; that part stays manual.
 
 ---
 
 ### BUG-03 · Fix the double close callback in `SymbolPickerScreen` — **S**
 
-- [ ] **Status** — todo
+- [x] **Status** — done (1.21.1-1.9.2)
 
 **Problem.** `mouseClicked` calls `onClose()` on pick but never closes the screen; `removed()`
 then calls `onClose()` again on dismissal → two open-menu packets, and the picker lingers until
@@ -162,8 +180,15 @@ the server round-trips.
 **Change.** On pick: apply the value locally, call `Minecraft.getInstance().setScreen(null)`,
 and let `removed()` own the reopen. Remove the `onClose()` call from `mouseClicked`.
 
-**Acceptance.** Picking a symbol sends exactly one reopen packet (verify with a packet log),
-and the picker disappears immediately.
+**Delivered.** `mouseClicked` now closes the screen with `setScreen(null)`; `removed()` is the
+only caller of the reopen callback, and calls `super.removed()` first (the override had been
+skipping it). Picking a symbol therefore closes the picker immediately and sends exactly one
+reopen packet.
+
+**Verification caveat, stated plainly.** This is client-only screen code, so the headless tiers
+cannot reach it — a `Screen` needs a real `Minecraft` and a GL context. It was verified by reading
+the call paths, not by a test. `TestProcedure` section E carries the manual row (single reopen
+packet in a packet log), and TST-04 is where this becomes automated.
 
 ---
 
@@ -702,6 +727,9 @@ into the shared overlay texture.
 | — | The move payload checks **both** source and target | A move removes one block and places another. Guarding only the source would let a player delete a link from a protected region or plant one inside it. |
 | — | `PresetSlotUpdatePayload` gated by `notSpectator` only | It writes nothing but the sender's own attachment, so reach and world permissions are meaningless — but a spectator still must not mutate server-side player data. |
 | — | Negative tests are checked by falsification, not just by passing | Every permission gametest is paired with a positive control, and the guard was deliberately removed once to confirm the two frequency tests then fail. A passing negative test proves nothing on its own. |
+| — | BUG-02 reclassified from "throws" to "latent" | Create's redstone link extends `WrenchableDirectionalBlock`, which adds `FACING`, so the gauge path cannot currently produce the bad state. The fix landed anyway — it is three lines and makes the failure unrepresentable for optional-mod blocks — but the review's claim that the path *would* throw was not proven and is corrected rather than inherited. |
+| — | One `sameFace` predicate shared by server and client | The same-surface rule was written twice, and the client copy decides which highlight colour the player sees. Two copies would let the preview promise a move the server then rejects. |
+| — | `removed()` made the sole owner of the SymbolPicker reopen packet | The pick path called the same callback as the dismissal path, so one pick could send two open-menu packets. Closing via `setScreen(null)` routes both cases through `removed()` exactly once. |
 
 ## Open questions
 

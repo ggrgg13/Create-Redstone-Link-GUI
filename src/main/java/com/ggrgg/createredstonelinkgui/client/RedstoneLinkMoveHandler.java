@@ -125,9 +125,10 @@ public class RedstoneLinkMoveHandler {
                 effectiveRange = Math.min(effectiveRange, 24);
 
                 // Check: gauge same-surface constraint
-                Direction oldFace = sourceState.getValue(BlockStateProperties.FACING);
-                Direction newFace = newState.getValue(BlockStateProperties.FACING);
-                if (oldFace != newFace) {
+                // Shared with the server so the preview and the server agree, and so a block
+                // without a FACING property is reported as an invalid target rather than
+                // throwing on the read.
+                if (!RedstoneLinkMovePayload.sameFace(sourceState, newState)) {
                     invalidReason = "move_fail_surface";
                     showRedOutline(pos, attachFace);
                     return;

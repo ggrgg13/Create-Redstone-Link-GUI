@@ -400,8 +400,13 @@ public class SymbolPickerScreen extends Screen {
                             new com.ggrgg.createredstonelinkgui.common.network.RedstoneLinkFrequencyPayload(
                                 blockPos, picked, slotIndex));
                     }
-                    // Close this screen; removed() will reopen the config menu
-                    this.onClose();
+                    // Close this screen and let removed() own the reopen packet. Calling the
+                    // close callback here as well sent a second packet when the screen was
+                    // later dismissed, and left the picker on screen until the server told it
+                    // to go away.
+                    if (this.minecraft != null) {
+                        this.minecraft.setScreen(null);
+                    }
                     return true;
                 }
             }
@@ -412,10 +417,11 @@ public class SymbolPickerScreen extends Screen {
 
     @Override
     public void removed() {
-        // When this screen is closed (Escape, inventory key, or programmatic close),
-        // use the custom onClose callback to reopen the original frequency config menu.
+        // Sole owner of the reopen packet. A pick closes the screen via setScreen(null), which
+        // lands here exactly once; dismissing the screen by any other route lands here too.
         // For standard redstone/void links this sends OpenLinkMenuPayload;
         // for TinyRedstoneLink cells it sends TinyLinkScreenSwapPayload instead.
+        super.removed();
         if (onClose != null) {
             onClose.run();
         }
