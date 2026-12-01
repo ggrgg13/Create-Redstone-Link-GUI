@@ -53,6 +53,15 @@ jobs:
       - name: Make Gradle wrapper executable
         run: chmod +x ./gradlew
 
-      # Exits non-zero if any gametest fails, so this is a real gate.
+      # Exits non-zero if any gametest fails, so this is a real gate. The explicit banner check
+      # exists because a server that fails to START exits 0 with zero tests run - which would
+      # otherwise be a green build that asserted nothing.
       - name: Run gametests
-        run: ./gradlew runGameTestServer
+        run: |
+          set -o pipefail
+          ./gradlew runGameTestServer 2>&1 | tee gametest.log
+          if ! grep -q "required tests passed" gametest.log; then
+            echo "::error::gametest run finished without a passing suite - the server may have failed to start"
+            tail -n 80 gametest.log
+            exit 1
+          fi
