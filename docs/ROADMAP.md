@@ -11,12 +11,12 @@ tracker** — tick items as they land, per the rules in [`README.md`](README.md)
 | Phase | Theme | Items | Done | Status |
 |---|---|---|---|---|
 | 0 | Correctness & safety | 5 | 5 | **Done** |
-| 0.5 | Audit inherited assumptions | 5 | 4 | **In progress — AUD-05 left** |
+| 0.5 | Audit inherited assumptions | 5 | 5 | **Done** |
 | 1 | Robustness & observability | 5 | 5 | **Done** |
-| 2 | Consolidation & cleanup | 6 | 6 | **Done** |
+| 2 | Consolidation & cleanup | 7 | 6 | **In progress — REF-10 added by AUD-05** |
 | 3 | Test coverage | 4 | 3 | **In progress — TST-04 left** |
 | 4 | Release & ecosystem | 5 | 3 | **In progress — REL-04/05 left** |
-| — | **Total** | **30** | **26** | |
+| — | **Total** | **31** | **26** | |
 
 Effort: **S** ≤ 1 h · **M** ≈ half day · **L** ≥ 1 day.
 
@@ -435,7 +435,7 @@ assignment; no constant introduced, so no changelog entry needed.
 
 ### AUD-05 · Re-examine the remaining conventions and this document's own claims — **M**
 
-- [ ] **Status** — todo
+- [x] **Status** — done (1.21.1-1.9.2) — **two of three conventions confirmed, one opened a follow-up**
 
 **The assumption.** Everything else taken on trust: preset data belongs in a player attachment
 rather than a per-world saved-data store; `context.enqueueWork(...)` is required rather than
@@ -458,15 +458,28 @@ import to a `common/` class actually breaks `runServer`, rather than assuming it
   server-side round-trip works; the defect is the never-synced client replica, which leaves the
   Paste button disabled. `BUG-01` stands, with a corrected mechanism and a UI-level acceptance
   criterion.
-- (2) Partially answered: the attachment registration has no `.sync(...)`, and
-  `toTagList`/`fromTagList` exist unused, which is consistent with a manual sync being the
-  intended path. Whether NeoForge 21.1.219 offers auto-sync for player attachments is still
-  unchecked.
-- (3) Not started.
+- (2) **Answered, and it is a gap.** NeoForge 21.1.219 *does* provide
+  `AttachmentType.Builder#sync(AttachmentSyncHandler)`, `#sync(StreamCodec)` and a
+  `#sync(BiPredicate, StreamCodec)` overload — verified with `javap`. So the mod hand-rolled
+  `PresetSyncPayload` and its five call sites against a built-in mechanism. Recorded as **REF-10**
+  rather than changed here: the built-in path's flush semantics (when it pushes, what happens on
+  re-join, how it interacts with `copyOnDeath`) would need a client to verify, and replacing a
+  working, tested sync with an unverified one is not an audit's job.
+- (3) **Verified by experiment.** A temporary probe in `PayloadGuards` that referenced
+  `net.minecraft.client.Minecraft` made the dedicated server fail with
+  `RuntimeException: Attempted to load class net/minecraft/client/Minecraft for invalid dist
+  DEDICATED_SERVER` from `RuntimeDistCleaner.processClassWithFlags`. The probe was removed and the
+  suite re-run green. So the `common/`-must-stay-client-free rule is real, enforced by the dist
+  cleaner, and — importantly — the failure is a hard crash, not a silent degradation.
 
 **Acceptance.** `BUG-01` confirmed or downgraded with evidence; `AGENTS.md` and
 `CODE-REVIEW.md` amended accordingly; any convention that survived is marked verified, and any
 that did not is deleted rather than left as folklore.
+
+**Delivered.** All three experiments answered, none left as assumption. `AGENTS.md` *Architecture
+map* now states the consequence explicitly (hard crash, verified) instead of implying it. The one
+finding that needs follow-up work became **REF-10**, with the reason for deferring it recorded
+above.
 
 ---
 
@@ -729,6 +742,29 @@ untouched. `getVisualBounds` and `getPresetData` are also live and kept.
 Build clean, gametests still pass.
 
 **Acceptance.** Build clean, no references in the tree, no behaviour change. → Satisfied.
+
+---
+
+### REF-10 · Replace the hand-rolled preset sync with `AttachmentType.sync` — **S**
+
+- [ ] **Status** — todo
+
+**Problem found by AUD-05.** NeoForge 21.1.219 already offers attachment synchronisation —
+`AttachmentType.Builder#sync(AttachmentSyncHandler)`, `#sync(StreamCodec)` and
+`#sync(BiPredicate, StreamCodec)`, verified with `javap`. `FrequencyPresetData` is registered
+without any of them, so this mod hand-rolled `PresetSyncPayload` plus a send at every mutation
+site. That is exactly the arrangement whose missed call site *was* `BUG-01`.
+
+**Change.** Register the attachment with `.sync(...)` and delete `PresetSyncPayload` and its call
+sites. Fewer moving parts, and "forgot to send" stops being possible.
+
+**Why it was not done during the audit.** The built-in path's flush semantics — when it pushes,
+what happens on re-join, how it interacts with `copyOnDeath` — need a running client to verify.
+Replacing a working, gametested sync with an unverified one is not an audit's job; it is a change
+with its own acceptance criteria.
+
+**Acceptance.** `PresetSyncPayload` gone; `PresetSyncGameTests` still pass, rewritten against the
+attachment's synced state; Copy→Paste works on a dev client without any explicit send call.
 
 ---
 

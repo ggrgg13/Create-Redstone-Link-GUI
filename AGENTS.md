@@ -165,8 +165,11 @@ com.ggrgg.createredstonelinkgui
 
 **`common/` is the boundary that matters.** Anything under it is loaded on a dedicated server.
 Adding a `net.minecraft.client.*` import, a `Screen`, `GuiGraphics`, or a client-only helper
-reference to a `common/` class crashes dedicated servers. This is the single most common way to
-break this mod — check it before every change under `common/`.
+reference to a `common/` class crashes dedicated servers — *verified*, AUD-05: a temporary
+reference to `Minecraft` produced `RuntimeException: Attempted to load class
+net/minecraft/client/Minecraft for invalid dist DEDICATED_SERVER` from `RuntimeDistCleaner`. It is
+a hard crash the moment the class is loaded and used, not a silent degradation, which is why it is
+worth checking before every change under `common/` rather than after.
 
 ## Hard invariants
 
