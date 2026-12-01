@@ -68,6 +68,26 @@ long time with no output — that is not a hang.
 (`net.neoforged.moddev`). Do not upgrade the wrapper or the plugin as a side effect of an
 unrelated change; version moves are tracked roadmap items.
 
+## Reference sources
+
+Upstream source code for every mod this project integrates with is cloned **outside the
+repository**, at `<workspace>/_references/` (sibling of the repo directory). It is not committed
+and is not part of the build.
+
+```bash
+pwsh ./scripts/fetch-reference-sources.ps1      # first-time setup, idempotent
+pwsh ./scripts/fetch-reference-sources.ps1 -PinExact
+```
+
+[`docs/REFERENCE-SOURCES.md`](docs/REFERENCE-SOURCES.md) lists every repo with its branch, pinned
+commit and the classes this mod pulls from it. Read upstream source there before assuming an API
+signature — it is the ground truth that `references/api/` notes and memory are checked against.
+
+Two traps: reference clones **go stale** when a version in `gradle.properties` changes (a stale
+clone makes you write code against a signature that no longer exists), and `git` on this machine
+needs `-c http.sslBackend=openssl` because the Windows schannel backend fails with
+`SEC_E_NO_CREDENTIALS`.
+
 ## Version matrix
 
 | Component | Version | Source of truth |
