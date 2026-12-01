@@ -2,20 +2,23 @@ package com.ggrgg.createredstonelinkgui.client.screen.widget;
 
 import java.util.List;
 import java.util.function.BooleanSupplier;
-
-import com.ggrgg.createredstonelinkgui.common.network.RedstoneLinkModeTogglePayload;
-import com.simibubi.create.content.redstone.link.RedstoneLinkBlock;
+import java.util.function.Consumer;
 
 import net.createmod.catnip.gui.widget.AbstractSimiWidget;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
-import net.neoforged.neoforge.network.PacketDistributor;
 
 /**
- * A one-click toggle switch widget following Create's widget pattern.
- * Reads the receiver state live each frame via BooleanSupplier for zero-latency visual feedback.
+ * A one-click S/R toggle switch following Create's widget pattern: a track with a sliding knob and
+ * "S" / "R" labels either side.
+ *
+ * <p>Both the state source and the click action are injected. The redstone-link screen and the
+ * TinyCreate screen used to carry a copy each — about 110 identical drawing lines, differing only
+ * in why the knob is on one side and what a click does. A {@code BooleanSupplier} drives the knob
+ * every frame so the widget reacts with zero latency to whatever the screen considers truth, and a
+ * {@code Runnable} owns the click so the widget itself knows nothing about packets or block state.
  */
 public class RedstoneLinkToggleWidget extends AbstractSimiWidget {
 
@@ -23,14 +26,14 @@ public class RedstoneLinkToggleWidget extends AbstractSimiWidget {
     private static final int TRACK_HEIGHT = 4;
     private static final int KNOB_SIZE = 10;
 
-    private final BlockPos pos;
     private final BooleanSupplier isReceiver;
+    private final Runnable onClick;
     private Font font;
 
-    public RedstoneLinkToggleWidget(int x, int y, BlockPos pos, BooleanSupplier isReceiver) {
+    public RedstoneLinkToggleWidget(int x, int y, BooleanSupplier isReceiver, Runnable onClick) {
         super(x, y, 54, 16);
-        this.pos = pos;
         this.isReceiver = isReceiver;
+        this.onClick = onClick;
     }
 
     @Override
@@ -38,7 +41,7 @@ public class RedstoneLinkToggleWidget extends AbstractSimiWidget {
         if (!visible) return;
 
         if (font == null)
-            font = net.minecraft.client.Minecraft.getInstance().font;
+            font = Minecraft.getInstance().font;
 
         boolean recv = isReceiver.getAsBoolean();
 
@@ -89,18 +92,6 @@ public class RedstoneLinkToggleWidget extends AbstractSimiWidget {
 
     @Override
     public void onClick(double mouseX, double mouseY) {
-        // Send toggle packet to server
-        PacketDistributor.sendToServer(new RedstoneLinkModeTogglePayload(pos));
-
-        // Immediately toggle client-side block state for zero-latency visual feedback.
-        // The server will send the authoritative state shortly after.
-        var minecraft = net.minecraft.client.Minecraft.getInstance();
-        var level = minecraft.level;
-        if (level != null) {
-            var state = level.getBlockState(pos);
-            if (state.getBlock() instanceof RedstoneLinkBlock) {
-                level.setBlock(pos, state.cycle(RedstoneLinkBlock.RECEIVER), 0);
-            }
-        }
+        onClick.run();
     }
 }

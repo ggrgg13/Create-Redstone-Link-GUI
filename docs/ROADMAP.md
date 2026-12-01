@@ -13,10 +13,10 @@ tracker** — tick items as they land, per the rules in [`README.md`](README.md)
 | 0 | Correctness & safety | 5 | 5 | **Done** |
 | 0.5 | Audit inherited assumptions | 5 | 1 | **In progress** |
 | 1 | Robustness & observability | 5 | 5 | **Done** |
-| 2 | Consolidation & cleanup | 6 | 5 | **In progress** |
+| 2 | Consolidation & cleanup | 6 | 6 | **Done** |
 | 3 | Test coverage | 4 | 2 | **In progress — headless tier landed** |
 | 4 | Release & ecosystem | 5 | 2 | Backlog |
-| — | **Total** | **30** | **20** | |
+| — | **Total** | **30** | **21** | |
 
 Effort: **S** ≤ 1 h · **M** ≈ half day · **L** ≥ 1 day.
 
@@ -562,7 +562,9 @@ are ~110 lines each, differing only in the state source and the click action.
 **Change.** Parameterize the widget with a `BooleanSupplier isReceiver` + a `Consumer`/`Runnable`
 click action (the redstone variant already uses the supplier pattern). Delete the private copy.
 
-**Acceptance.** Behaviour identical on both screens; only one implementation exists.
+**Delivered.** `RedstoneLinkToggleWidget` takes a `BooleanSupplier isReceiver` and a `Runnable onClick`; the private copy in `TinyRedstoneLinkConfigScreen` is deleted, leaving one ~90-line implementation. The widget no longer knows about `BlockPos`, packets or block state - the redstone screen supplies the packet-and-optimistic-flip lambda, the TinyCreate screen supplies two one-liners against its menu.`r
+`r
+**Acceptance.** Behaviour identical on both screens; only one implementation exists. → Satisfied; the drawing code is byte-identical to the original, moved not rewritten.
 
 ---
 

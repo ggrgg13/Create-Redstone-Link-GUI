@@ -2,12 +2,14 @@ package com.ggrgg.createredstonelinkgui.client.screen;
 
 import com.ggrgg.createredstonelinkgui.client.screen.widget.RedstoneLinkToggleWidget;
 import com.ggrgg.createredstonelinkgui.common.menu.RedstoneLinkMenu;
+import com.ggrgg.createredstonelinkgui.common.network.RedstoneLinkModeTogglePayload;
 import com.simibubi.create.content.redstone.link.RedstoneLinkBlock;
 
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
+import net.neoforged.neoforge.network.PacketDistributor;
 
 public class RedstoneLinkConfigScreen extends AbstractLinkConfigScreen<RedstoneLinkMenu> {
 
@@ -35,11 +37,11 @@ public class RedstoneLinkConfigScreen extends AbstractLinkConfigScreen<RedstoneL
 
     @Override
     protected void addExtraWidgets(int contentLeft, int contentTop) {
-        // SR 切换按钮
+        // S/R toggle
         if (this.menu.isRedstoneLink()) {
             this.addRenderableWidget(new RedstoneLinkToggleWidget(
                 contentLeft + 65, contentTop + 64,
-                this.menu.getPos(),
+                // Knob position: the live client block state, so the visual tracks the server.
                 () -> {
                     var level = this.minecraft.level;
                     if (level != null) {
@@ -49,6 +51,19 @@ public class RedstoneLinkConfigScreen extends AbstractLinkConfigScreen<RedstoneL
                         }
                     }
                     return false;
+                },
+                // Click: ask the server, then flip the client block state immediately for
+                // zero-latency feedback. The server's answer overwrites it moments later.
+                () -> {
+                    var pos = this.menu.getPos();
+                    PacketDistributor.sendToServer(new RedstoneLinkModeTogglePayload(pos));
+                    var level = this.minecraft.level;
+                    if (level != null) {
+                        var state = level.getBlockState(pos);
+                        if (state.getBlock() instanceof RedstoneLinkBlock) {
+                            level.setBlock(pos, state.cycle(RedstoneLinkBlock.RECEIVER), 0);
+                        }
+                    }
                 }
             ));
         }
