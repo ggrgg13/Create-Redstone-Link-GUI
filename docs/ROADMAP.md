@@ -14,9 +14,9 @@ tracker** — tick items as they land, per the rules in [`README.md`](README.md)
 | 0.5 | Audit inherited assumptions | 5 | 2 | **In progress** |
 | 1 | Robustness & observability | 5 | 5 | **Done** |
 | 2 | Consolidation & cleanup | 6 | 6 | **Done** |
-| 3 | Test coverage | 4 | 2 | **In progress — headless tier landed** |
+| 3 | Test coverage | 4 | 3 | **In progress — TST-04 left** |
 | 4 | Release & ecosystem | 5 | 3 | Backlog |
-| — | **Total** | **30** | **23** | |
+| — | **Total** | **30** | **24** | |
 
 Effort: **S** ≤ 1 h · **M** ≈ half day · **L** ≥ 1 day.
 
@@ -766,6 +766,15 @@ end to end — see TST-04 and SEC-02.
 IDs it verifies so a phase can be signed off by walking its sections.
 
 **Acceptance.** Every Phase 0–2 item references at least one procedure section.
+
+**Delivered.** Moved to `docs/TEST-PROCEDURE.md`, and it now opens with a **Roadmap coverage**
+table mapping every Phase 0–2 item (plus the Phase 3/4 rows that have manual steps) to the
+section that verifies it, marking which rows are already automated. All links in `AGENTS.md`
+and `docs/README.md` were updated in the same commit.
+
+The table is the honest version of "tied to roadmap IDs": each row states whether the section is
+a manual check today or a specification already asserted by `./gradlew test` /
+`./gradlew runGameTestServer`, so nobody re-walks B/C/D/L by hand believing they are unverified.
 
 ---
 

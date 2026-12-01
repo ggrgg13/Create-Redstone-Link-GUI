@@ -13,7 +13,7 @@ history of a decision stays readable.
 | [`ROADMAP.md`](ROADMAP.md) | Phased plan of work derived from the review. This is the **live progress tracker**. |
 | [`REFERENCE-SOURCES.md`](REFERENCE-SOURCES.md) | Upstream source repos for every integrated mod: links, pinned commits, and the one-command setup that clones them into `_references/`. |
 | [`../AGENTS.md`](../AGENTS.md) | Repo conventions for contributors and automated agents: build commands, architecture map, invariants. |
-| [`../TestProcedure.md`](../TestProcedure.md) | Manual verification procedure (moves here as roadmap item TST-03). |
+| [`TEST-PROCEDURE.md`](TEST-PROCEDURE.md) | Manual verification procedure, with a roadmap-to-section coverage table. |
 
 ## How to use the roadmap
 

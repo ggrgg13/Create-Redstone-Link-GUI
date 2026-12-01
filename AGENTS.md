@@ -287,8 +287,8 @@ only acceptable for the expected "optional mod is not installed" case. Never use
 - [`docs/CODE-REVIEW.md`](docs/CODE-REVIEW.md) — append-only baseline review. Do not rewrite.
 - [`docs/ROADMAP.md`](docs/ROADMAP.md) — the live progress tracker. This is where work is
   planned, claimed and ticked off.
-- [`TestProcedure.md`](TestProcedure.md) — manual verification procedure. Still at repo root;
-  roadmap item **TST-03** moves it under `docs/` and ties its sections to roadmap IDs.
+- [`docs/TEST-PROCEDURE.md`](docs/TEST-PROCEDURE.md) — manual verification procedure, with a
+  table mapping each roadmap item to the section that verifies it.
 
 **This file is itself under audit.** The rules in *Hard invariants*, *Reflection policy* and
 *Failure handling* are hypotheses pending roadmap Phase 0.5. Closing an `AUD-*` item means
@@ -315,4 +315,4 @@ When you complete roadmap work:
 - If you touched `common/`, confirm no client-only imports were introduced there.
 - If you touched networking, confirm client and server still agree on the payload registry.
 - If you touched the GUI, confirm the preset panel is still reachable and not clipped.
-- The relevant sections of [`TestProcedure.md`](TestProcedure.md) still hold.
+- The relevant sections of [`docs/TEST-PROCEDURE.md`](docs/TEST-PROCEDURE.md) still hold.

@@ -1,5 +1,31 @@
 # Redstone Link GUI — Test Procedure
 
+## Roadmap coverage
+
+Which roadmap item each section verifies. Sections marked *(automated)* are already asserted by
+`./gradlew test` or `./gradlew runGameTestServer`; the row is kept because it is the specification
+those tests implement, and is only needed by hand to re-confirm behaviour after a bigger change.
+
+| Roadmap item | Sections |
+|---|---|
+| SEC-01 permission gates | O1–O4 *(O1/O2 automated)* |
+| SEC-02 protection contract | O3 (manual — needs a real protected region), I5 |
+| BUG-01 preset sync | D6, D7 |
+| BUG-02 gauge surface guard | H4 |
+| BUG-03 symbol picker close | E7 |
+| BUG-04 relocate click race | H1, H2 |
+| REF-01/02/03 frequency writes | B1–B3, B10 *(automated)* |
+| POL-01 observability | N1 — watch the log for one WARN, not silence |
+| REF-04 symbol list | E1–E6 |
+| REF-05 toggle widget | F1–F3 |
+| REF-07 preset layout | C1–C8, D1–D7 *(automated)* |
+| REL-02 JEI in dev | J1, J2 |
+| REL-04 texture variant | A1, A3 — the Move glyph must be absent, not painted over |
+| Slot isolation regressions | L1–L5 *(automated)* |
+
+Automated coverage lives in `src/test/java/.../gametest` and `.../unit`; see `AGENTS.md` *Tests*.
+
+---
 > **Scope note.** Sections **B, C, D, L** (slot state machine, preset storage) and most of the
 > payload paths are now covered headless by `./gradlew test` and `./gradlew runGameTestServer` —
 > see `docs/ROADMAP.md` TST-01/TST-02. The rows below are kept because they are the specification
