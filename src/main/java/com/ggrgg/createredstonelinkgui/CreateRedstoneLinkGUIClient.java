@@ -2,7 +2,6 @@ package com.ggrgg.createredstonelinkgui;
 
 import com.ggrgg.createredstonelinkgui.client.RedstoneLinkMoveHandler;
 
-import net.minecraft.client.Minecraft;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.ModContainer;
@@ -28,9 +27,8 @@ public class CreateRedstoneLinkGUIClient {
 
     @SubscribeEvent
     static void onClientSetup(FMLClientSetupEvent event) {
-        // Some client setup code
-        CreateRedstoneLinkGUI.LOGGER.info("HELLO FROM CLIENT SETUP");
-        CreateRedstoneLinkGUI.LOGGER.info("MINECRAFT NAME >> {}", Minecraft.getInstance().getUser().getName());
+        // Nothing to do yet. This used to log two MDK template lines - a hello string and the
+        // player name - which survived into releases and made every log noisy.
     }
 
     @SubscribeEvent

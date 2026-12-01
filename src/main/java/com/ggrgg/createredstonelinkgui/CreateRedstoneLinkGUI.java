@@ -11,6 +11,8 @@ import net.neoforged.fml.config.ModConfig;
 import net.neoforged.fml.loading.FMLEnvironment;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 import net.neoforged.neoforge.client.event.RegisterMenuScreensEvent;
 
@@ -18,6 +20,7 @@ import com.ggrgg.createredstonelinkgui.common.network.CopyToPresetPayload;
 import com.ggrgg.createredstonelinkgui.common.network.OpenLinkMenuPayload;
 import com.ggrgg.createredstonelinkgui.common.network.PasteFromPresetPayload;
 import com.ggrgg.createredstonelinkgui.common.network.PresetSlotUpdatePayload;
+import com.ggrgg.createredstonelinkgui.common.network.PacketThrottle;
 import com.ggrgg.createredstonelinkgui.common.network.PresetSyncPayload;
 import com.ggrgg.createredstonelinkgui.common.network.RedstoneLinkFrequencyPayload;
 import com.ggrgg.createredstonelinkgui.common.network.RedstoneLinkModeTogglePayload;
@@ -84,6 +87,11 @@ public class CreateRedstoneLinkGUI {
 
         // Register our mod's ModConfigSpec so that FML can create and load the config file for us
         modContainer.registerConfig(ModConfig.Type.COMMON, Config.SPEC);
+
+        // Drop the throttle's per-player entry on logout. The map is keyed by UUID, so without
+        // this it would keep one small entry for every player who has ever joined the server.
+        NeoForge.EVENT_BUS.addListener(PlayerEvent.PlayerLoggedOutEvent.class,
+            event -> PacketThrottle.forget(event.getEntity().getUUID()));
     }
 
     private void registerPackets(final RegisterPayloadHandlersEvent event) {

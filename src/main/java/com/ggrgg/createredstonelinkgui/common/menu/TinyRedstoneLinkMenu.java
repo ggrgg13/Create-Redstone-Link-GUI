@@ -1,5 +1,7 @@
 package com.ggrgg.createredstonelinkgui.common.menu;
 
+import com.ggrgg.createredstonelinkgui.CreateRedstoneLinkGUI;
+
 import com.ggrgg.createredstonelinkgui.common.network.TinyLinkFreqUpdatePayload;
 
 import net.minecraft.core.BlockPos;
@@ -30,7 +32,7 @@ import net.minecraft.world.inventory.Slot;
  */
 public class TinyRedstoneLinkMenu extends AbstractLinkMenu {
 
-    public static final DeferredRegister<MenuType<?>> MENUS = DeferredRegister.create(Registries.MENU, "createredstonelinkgui");
+    public static final DeferredRegister<MenuType<?>> MENUS = DeferredRegister.create(Registries.MENU, CreateRedstoneLinkGUI.MODID);
 
     public static final DeferredHolder<MenuType<?>, MenuType<TinyRedstoneLinkMenu>> TYPE = MENUS.register("tiny_redstone_link_menu",
         () -> IMenuTypeExtension.create((windowId, inv, data) -> {

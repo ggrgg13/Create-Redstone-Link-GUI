@@ -1,5 +1,7 @@
 package com.ggrgg.createredstonelinkgui.common.menu;
 
+import com.ggrgg.createredstonelinkgui.CreateRedstoneLinkGUI;
+
 import com.ggrgg.createredstonelinkgui.common.VoidLinkHelper;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
@@ -11,7 +13,7 @@ import net.neoforged.neoforge.registries.DeferredRegister;
 
 public class VoidLinkMenu extends AbstractLinkMenu {
     
-    public static final DeferredRegister<MenuType<?>> MENUS = DeferredRegister.create(Registries.MENU, "createredstonelinkgui");
+    public static final DeferredRegister<MenuType<?>> MENUS = DeferredRegister.create(Registries.MENU, CreateRedstoneLinkGUI.MODID);
     
     public static final DeferredHolder<MenuType<?>, MenuType<VoidLinkMenu>> TYPE = MENUS.register("void_link_menu", 
         () -> IMenuTypeExtension.create((windowId, inv, data) -> new VoidLinkMenu(windowId, inv, data.readBlockPos()))

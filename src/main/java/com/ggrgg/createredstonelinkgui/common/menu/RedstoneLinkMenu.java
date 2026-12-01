@@ -1,5 +1,7 @@
 package com.ggrgg.createredstonelinkgui.common.menu;
 
+import com.ggrgg.createredstonelinkgui.CreateRedstoneLinkGUI;
+
 import com.simibubi.create.content.redstone.link.LinkBehaviour;
 import com.simibubi.create.content.redstone.link.RedstoneLinkBlock;
 import com.simibubi.create.foundation.blockEntity.behaviour.BlockEntityBehaviour;
@@ -14,7 +16,7 @@ import net.neoforged.neoforge.registries.DeferredRegister;
 
 public class RedstoneLinkMenu extends AbstractLinkMenu {
     
-    public static final DeferredRegister<MenuType<?>> MENUS = DeferredRegister.create(Registries.MENU, "createredstonelinkgui");
+    public static final DeferredRegister<MenuType<?>> MENUS = DeferredRegister.create(Registries.MENU, CreateRedstoneLinkGUI.MODID);
     
     public static final DeferredHolder<MenuType<?>, MenuType<RedstoneLinkMenu>> TYPE = MENUS.register("redstone_link_menu", 
         () -> IMenuTypeExtension.create((windowId, inv, data) -> new RedstoneLinkMenu(windowId, inv, data.readBlockPos()))

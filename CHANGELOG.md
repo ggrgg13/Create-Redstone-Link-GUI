@@ -9,6 +9,11 @@
 - The symbol picker now closes as soon as a symbol is picked, and sends one reopen request rather than two
 - Fix creative middle-click cloning a phantom frequency item onto the cursor
 - Fix an out-of-range preset slot index overwriting a preset's second frequency
+- The link GUI now closes when you walk away from the block, instead of staying clickable from anywhere
+- The preset panel no longer hangs off the left edge of a narrow window at GUI scale 1
+- Fix the S/R toggle showing a mode the server refused (spectators and adventure-mode players)
+- Rate-limit preset slot updates so a client in a loop can't keep the server busy
+- The Vector Thruster frequency screen has a Chinese title instead of a raw translation key
 - Raise the required NeoForge version to 21.1.219 (Create 6.0.10-280 requires it)
 
 # 1.21.1-1.9.2

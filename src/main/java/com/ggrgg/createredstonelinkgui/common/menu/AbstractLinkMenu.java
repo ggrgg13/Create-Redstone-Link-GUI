@@ -238,7 +238,15 @@ public abstract class AbstractLinkMenu extends AbstractContainerMenu {
 
     @Override
     public boolean stillValid(Player player) {
-        return true;
+        // Vanilla's rule for a block-anchored container: within ~8 blocks of the block's centre.
+        // This used to accept every player regardless of distance, which let them walk to the
+        // far side of the world and keep clicking ghost slots. Every click still went through a
+        // payload handler that
+        // checked reach, so nothing unsafe happened, but the GUI should close like any other.
+        //
+        // Void links are anchored to a block position too (the claimed void link), so the same
+        // rule applies; there is no "no position" case to special-case.
+        return player.distanceToSqr(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5) <= 64.0;
     }
 
     @Override

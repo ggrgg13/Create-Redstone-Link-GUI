@@ -15,8 +15,8 @@ tracker** — tick items as they land, per the rules in [`README.md`](README.md)
 | 1 | Robustness & observability | 5 | 5 | **Done** |
 | 2 | Consolidation & cleanup | 7 | 6 | **In progress — REF-10 added by AUD-05** |
 | 3 | Test coverage | 4 | 3 | **In progress — TST-04 left** |
-| 4 | Release & ecosystem | 5 | 3 | **In progress — REL-04/05 left** |
-| — | **Total** | **31** | **26** | |
+| 4 | Release & ecosystem | 5 | 4 | **In progress — REL-04 left** |
+| — | **Total** | **31** | **27** | |
 
 Effort: **S** ≤ 1 h · **M** ≈ half day · **L** ≥ 1 day.
 
@@ -957,7 +957,7 @@ into the shared overlay texture.
 
 ### REL-05 · Final polish pass — **S**
 
-- [ ] **Status** — todo
+- [x] **Status** — done (1.21.1-1.9.2)
 
 - Clamp the preset panel X so it never leaves the screen at narrow widths / GUI scale 1.
 - Make `AbstractLinkMenu#stillValid` distance-based instead of `return true`.
@@ -970,6 +970,27 @@ into the shared overlay texture.
 - Add a simple per-connection rate limit on `PresetSlotUpdatePayload`.
 
 **Acceptance.** Grep for the removed strings returns nothing; build clean.
+
+**Delivered.** All seven items, each verified by grep or by a test:
+
+- Preset panel X is clamped into the window (overlaps the GUI if it must — an overlapping panel is
+  usable, an off-screen one is not).
+- `stillValid` is distance-based (8 blocks from the block's centre, vanilla's rule).
+- The MDK template logging is gone.
+- The `setChanged` / `sendBlockUpdated` pair is gone from the open-menu path (3 sites). Opening a
+  menu mutates nothing, and `sendBlockUpdated` with identical old and new state is a no-op.
+- `zh_cn` has the Vector Thruster menu title.
+- The four `DeferredRegister.create` calls use `CreateRedstoneLinkGUI.MODID`.
+- `PresetSlotUpdatePayload` is rate limited per player by `PacketThrottle`, with five gametests.
+
+**Two things worth recording about the rate limit.** The first design was a minimum interval
+between packets; the existing preset-slot tests failed immediately, because one legitimate action
+can emit two packets in the same tick (a paste writes both slots). It is a per-second allowance of
+8 now, which passes legitimate bursts and still bounds a flood. And the limit's tests were
+confirmed to bite: disabling the check makes four of the five fail.
+
+**Acceptance.** → Greps return zero (two of them only after rewording my own explanatory comments,
+which had reproduced the removed strings); `build` and `runGameTestServer` clean at 41 tests.
 
 ---
 

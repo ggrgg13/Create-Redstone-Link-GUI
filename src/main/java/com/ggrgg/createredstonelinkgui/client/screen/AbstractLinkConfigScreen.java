@@ -21,6 +21,7 @@ import net.minecraft.client.renderer.Rect2i;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
@@ -146,7 +147,12 @@ public abstract class AbstractLinkConfigScreen<T extends AbstractLinkMenu>
         this.blockPreviewBounds = new Rect2i(leftPos + 215, contentTop + 30, 64, 64);
 
         // === 预设面板（浮动在左侧外部） ===
+        // The panel hangs off the left edge of the 256px-wide GUI. At GUI scale 1 on a narrow
+        // window (or any width below ~350px) `leftPos - 71` goes negative and the panel is half
+        // off-screen, unreachable. Clamp into the window and let it overlap the GUI if it must -
+        // an overlapping panel is usable, an off-screen one is not.
         int panelX = leftPos - FrequencyPresetPanel.PANEL_WIDTH + 40;
+        panelX = Mth.clamp(panelX, 0, Math.max(0, this.width - FrequencyPresetPanel.PANEL_WIDTH));
         int panelY = contentTop + 2;
         FrequencyPresetData presetData = FrequencyPresetData.get(this.minecraft.player);
         // Copy is enabled if either frequency slot has an item

@@ -1,5 +1,7 @@
 package com.ggrgg.createredstonelinkgui.common.network;
 
+import com.ggrgg.createredstonelinkgui.CreateRedstoneLinkGUI;
+
 import com.ggrgg.createredstonelinkgui.common.preset.FrequencyPresetData;
 
 import net.minecraft.network.RegistryFriendlyByteBuf;
@@ -39,6 +41,14 @@ public record PresetSlotUpdatePayload(int presetIndex, int slotIndex, ItemStack 
             // distance and world-permission checks do not apply. A spectator still must not be
             // able to mutate server-side player data.
             if (!PayloadGuards.notSpectator(player)) return;
+            // Each accepted update writes the attachment and echoes the full preset set back, so
+            // a client in a loop makes the server do both as fast as the link allows. One per
+            // tick is far above any human click rate; anything faster is not a real player.
+            if (!PacketThrottle.allow(player)) {
+                CreateRedstoneLinkGUI.LOGGER.debug(
+                    "[preset] dropping preset_slot_update from {} - rate limited", player.getGameProfile().getName());
+                return;
+            }
             FrequencyPresetData data = FrequencyPresetData.get(player);
             data.setStack(payload.presetIndex, payload.slotIndex, payload.stack);
             // Echo the authoritative state back so the panel's copy cannot drift from the

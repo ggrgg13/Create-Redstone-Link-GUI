@@ -1,5 +1,7 @@
 package com.ggrgg.createredstonelinkgui.common.menu;
 
+import com.ggrgg.createredstonelinkgui.CreateRedstoneLinkGUI;
+
 import com.ggrgg.createredstonelinkgui.common.network.VectorThrusterFrequencyPayload;
 import com.ggrgg.createredstonelinkgui.compat.propulsion.VectorThrusterHelper;
 
@@ -16,7 +18,7 @@ import net.neoforged.neoforge.registries.DeferredRegister;
 
 public class VectorThrusterLinkMenu extends AbstractLinkMenu {
 
-    public static final DeferredRegister<MenuType<?>> MENUS = DeferredRegister.create(Registries.MENU, "createredstonelinkgui");
+    public static final DeferredRegister<MenuType<?>> MENUS = DeferredRegister.create(Registries.MENU, CreateRedstoneLinkGUI.MODID);
 
     public static final DeferredHolder<MenuType<?>, MenuType<VectorThrusterLinkMenu>> TYPE = MENUS.register("vector_thruster_link_menu",
         () -> IMenuTypeExtension.create((windowId, inv, data) -> {

@@ -7,6 +7,7 @@
 
   "container.createredstonelinkgui.redstone_link_menu": "无线红石终端频率",
   "container.createredstonelinkgui.void_link_menu": "虚空链接频率",
+  "container.createredstonelinkgui.vector_thruster_link_menu": "矢量推进器频率",
 
   "createredstonelinkgui.configuration.clickMode": "菜单触发模式",
   "createredstonelinkgui.configuration.clickMode.tooltip": "如何打开终端频率菜单（纯客户端）",

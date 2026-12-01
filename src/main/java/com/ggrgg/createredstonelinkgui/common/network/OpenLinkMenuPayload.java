@@ -61,9 +61,6 @@ public record OpenLinkMenuPayload(BlockPos pos, String sideKey) implements Custo
                 // Vector thruster specific path
                 if (!VectorThrusterHelper.isLoaded()) return;
 
-                be.setChanged();
-                level.sendBlockUpdated(pos, be.getBlockState(), be.getBlockState(), 3);
-
                 player.openMenu(new SimpleMenuProvider(
                     (id, inv, p) -> new VectorThrusterLinkMenu(id, inv, pos, sideKey),
                     net.minecraft.network.chat.Component.translatable("container.createredstonelinkgui.vector_thruster_link_menu")
@@ -77,9 +74,6 @@ public record OpenLinkMenuPayload(BlockPos pos, String sideKey) implements Custo
             // Check for Create's LinkBehaviour
             LinkBehaviour behaviour = BlockEntityBehaviour.get(be, LinkBehaviour.TYPE);
             if (behaviour != null) {
-                be.setChanged();
-                level.sendBlockUpdated(pos, be.getBlockState(), be.getBlockState(), 3);
-
                 player.openMenu(new SimpleMenuProvider(
                     (id, inv, p) -> new RedstoneLinkMenu(id, inv, pos),
                     net.minecraft.network.chat.Component.translatable("container.createredstonelinkgui.redstone_link_menu")
@@ -92,9 +86,6 @@ public record OpenLinkMenuPayload(BlockPos pos, String sideKey) implements Custo
             if (vlb != null) {
                 // Ownership check — non-owners cannot open the menu
                 if (!VoidLinkHelper.canInteract(vlb, player)) return;
-
-                be.setChanged();
-                level.sendBlockUpdated(pos, be.getBlockState(), be.getBlockState(), 3);
 
                 player.openMenu(new SimpleMenuProvider(
                     (id, inv, p) -> new VoidLinkMenu(id, inv, pos),
