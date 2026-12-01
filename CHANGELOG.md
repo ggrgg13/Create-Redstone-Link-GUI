@@ -1,5 +1,11 @@
 ## Changelog
 
+# Unreleased
+
+- Fix creative middle-click cloning a phantom frequency item onto the cursor
+- Fix an out-of-range preset slot index overwriting a preset's second frequency
+- Raise the required NeoForge version to 21.1.219 (Create 6.0.10-280 requires it)
+
 # 1.21.1-1.9.1
 
 - Compat for Tiny Create (That was way harder than I thought)

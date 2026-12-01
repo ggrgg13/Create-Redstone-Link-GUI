@@ -28,6 +28,12 @@ public class FrequencyPresetData implements INBTSerializable<CompoundTag> {
 
     public static final int PRESET_COUNT = 4;
 
+    /**
+     * Slot indices within a single preset: 0 is the "First" frequency, 1 the "Last".
+     * Anything else is invalid and must be rejected rather than folded into slot 1.
+     */
+    public static final int SLOTS_PER_PRESET = 2;
+
     public static final DeferredRegister<AttachmentType<?>> ATTACHMENT_TYPES =
         DeferredRegister.create(NeoForgeRegistries.ATTACHMENT_TYPES, CreateRedstoneLinkGUI.MODID);
 
@@ -70,11 +76,15 @@ public class FrequencyPresetData implements INBTSerializable<CompoundTag> {
 
     public ItemStack getStack(int presetIndex, int slotIndex) {
         if (presetIndex < 0 || presetIndex >= PRESET_COUNT) return ItemStack.EMPTY;
+        if (slotIndex < 0 || slotIndex >= SLOTS_PER_PRESET) return ItemStack.EMPTY;
         return slotIndex == 0 ? presets.get(presetIndex).stack0 : presets.get(presetIndex).stack1;
     }
 
     public void setStack(int presetIndex, int slotIndex, ItemStack stack) {
         if (presetIndex < 0 || presetIndex >= PRESET_COUNT) return;
+        // Reject out-of-range slot indices instead of folding them into slot 1: the value
+        // arrives from a client payload, so it cannot be trusted to be 0 or 1.
+        if (slotIndex < 0 || slotIndex >= SLOTS_PER_PRESET) return;
         ItemStack copy = stack.copy();
         copy.setCount(1);
         if (slotIndex == 0) {

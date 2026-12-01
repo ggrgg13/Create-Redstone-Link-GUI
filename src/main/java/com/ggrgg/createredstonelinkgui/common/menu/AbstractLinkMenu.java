@@ -26,7 +26,7 @@ public abstract class AbstractLinkMenu extends AbstractContainerMenu {
 
     // Preset slot IDs (2 + 4 rows × 2 columns = slots 2-9)
     public static final int PRESET_SLOT_START = 2;
-    public static final int PRESET_SLOTS_PER_ROW = 2;
+    public static final int PRESET_SLOTS_PER_ROW = FrequencyPresetData.SLOTS_PER_PRESET;
     public static final int PRESET_ROWS = FrequencyPresetData.PRESET_COUNT;
 
     // ⚠ MUST MATCH FrequencyPresetPanel layout constants ⚠
@@ -66,6 +66,22 @@ public abstract class AbstractLinkMenu extends AbstractContainerMenu {
      */
     protected boolean isFrequencySlot(int slotId) {
         return slotId >= 0 && slotId < 2;
+    }
+
+    /**
+     * @return true if the given slotId is one of the preset ghost slots (2-9)
+     */
+    protected boolean isPresetSlot(int slotId) {
+        return slotId >= PRESET_SLOT_START
+            && slotId < PRESET_SLOT_START + PRESET_ROWS * PRESET_SLOTS_PER_ROW;
+    }
+
+    /**
+     * @return true for any display-only ghost slot owned by this menu (frequency and preset).
+     *         Player inventory slots are not ghosts and must keep vanilla click behaviour.
+     */
+    protected boolean isGhostSlot(int slotId) {
+        return isFrequencySlot(slotId) || isPresetSlot(slotId);
     }
 
     // ==================== Preset slots ====================
@@ -119,6 +135,14 @@ public abstract class AbstractLinkMenu extends AbstractContainerMenu {
 
     @Override
     public void clicked(int slotId, int button, ClickType clickType, Player player) {
+        // Creative middle-click (CLONE) must never act on a ghost slot. Vanilla copies the
+        // slot's contents onto the cursor without consulting mayPickup(), so letting it through
+        // hands the player a phantom copy of a frequency item they may not even own.
+        // Player inventory slots (10+) deliberately keep vanilla behaviour.
+        if (clickType == ClickType.CLONE && isGhostSlot(slotId)) {
+            return;
+        }
+
         // Frequency slots (0, 1) — only handle normal pickups and throw
         // Let QUICK_MOVE (shift-click), SWAP (hotbar keys), DOUBLE_CLICK, CLONE
         // fall through to super.clicked() which will safely ignore them
@@ -194,7 +218,7 @@ public abstract class AbstractLinkMenu extends AbstractContainerMenu {
      * </ul>
      */
     protected boolean handlePresetSlotClick(int slotId, int button, ClickType clickType, Player player) {
-        if (slotId >= PRESET_SLOT_START && slotId < PRESET_SLOT_START + PRESET_ROWS * PRESET_SLOTS_PER_ROW) {
+        if (isPresetSlot(slotId)) {
             var slot = this.getSlot(slotId);
 
             // Q — always clear
