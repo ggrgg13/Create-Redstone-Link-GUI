@@ -15,8 +15,8 @@ tracker** — tick items as they land, per the rules in [`README.md`](README.md)
 | 1 | Robustness & observability | 5 | 5 | **Done** |
 | 2 | Consolidation & cleanup | 6 | 1 | **In progress** |
 | 3 | Test coverage | 4 | 2 | **In progress — headless tier landed** |
-| 4 | Release & ecosystem | 5 | 1 | Backlog |
-| — | **Total** | **30** | **15** | |
+| 4 | Release & ecosystem | 5 | 2 | Backlog |
+| — | **Total** | **30** | **16** | |
 
 Effort: **S** ≤ 1 h · **M** ≈ half day · **L** ≥ 1 day.
 
@@ -775,7 +775,9 @@ plugin cannot be exercised in a dev client — plausibly why the JEI and EMI cod
 **Change.** Correct the duplicate heading, add the missing 1.9.2 entry, and from now on add the
 entry in the same commit as the version bump.
 
-**Acceptance.** Headings are unique and ordered; the newest heading matches `mod_version`.
+**Delivered.** The two `1.21.1-1.9.1` blocks are merged into one, and a `1.21.1-1.9.2` entry was added from the commit subjects that shipped it (CPS compat finished, symbol fixes for CPS and TinyCreate, preset menu area fix). The unreleased work sits above it under `# Unreleased` rather than being attributed to a version that has already been published.`r
+`r
+**Acceptance.** Headings are unique and ordered; the newest released heading matches `mod_version`. → Satisfied, with `# Unreleased` above it by design.
 
 ---
 
