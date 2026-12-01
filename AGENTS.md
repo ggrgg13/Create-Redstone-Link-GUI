@@ -219,17 +219,42 @@ break this mod — check it before every change under `common/`.
 
 ## Reflection policy
 
-Reflection is a last resort and is only justified for mods that cannot be compile dependencies.
-*(Verification status: see `AUD-02` — the Create half of this policy was spot-checked but the
-rest derives from the same untested experience as the section above.)*
+*(Verified — AUD-02. Re-derived from evidence rather than inherited.)*
 
-- **Required dependency (Create):** use its public API. `LinkBehaviour#setFrequency`,
-  `notifySignalChange`, `Frequency#getStack` and `getNetworkKey()` are all public — do not
-  reflect on them.
-- **Optional mods:** reflection behind a lazily-initialised, cached `check()` block that is
-  guarded by a `Class.forName` presence test, exactly like the existing helpers.
-- **Never** add a silent field-mutation fallback that changes semantics relative to the API it
-  stands in for. If the API is missing, disable the feature and log it once at `WARN`.
+Reflection is a last resort. What it buys, and when it is the right tool:
+
+**Never reflect on a compile dependency.** Create is `required`, so use its public API and let the
+compiler check it. `LinkBehaviour#setFrequency`, `#getNetworkKey`, `#notifySignalChange` and
+`Frequency#getStack` / `Frequency#of` are public, and were re-confirmed against Create
+`6.0.11-346` (the newest 1.21.1 line) as well as the pinned `6.0.10-280` — same signatures on
+both, so a Create bump will not break the call sites silently. Do not "defensively" reflect here;
+that only removes the type system's help.
+
+**Optional mod with a maven coordinate: prefer `compileOnly` + a presence-gated direct call.**
+JEI and EMI already work this way — the plugin classes are ordinary typed code, only ever loaded
+after the host mod asks for them. It is less code than a reflective bridge, fails at compile time
+instead of at runtime, and the gate is the host's own plugin loader rather than a hand-rolled
+`Class.forName`. Use this for new optional integrations.
+
+**Optional mod without a maven coordinate: reflection, in this exact shape.** Create Utilities,
+Sable and Create: Propulsion Simulated publish no artifact this project can compile against, so
+reflection is the only option. The shape that makes it safe:
+
+- A single probe, `synchronized`, guarded by one `boolean checked` flag. Probes are reached from
+  enqueued payload tasks, i.e. from more than one thread — an unsynchronised probe can publish a
+  half-initialised set of statics.
+- Absence of the mod is expected: log at `DEBUG` and disable the feature.
+- Presence of the mod with a member missing is a **bug in that mod's update**: log at `WARN`
+  once, naming mod, class and member, and say what is now disabled. Never swallow it.
+- **No field-mutation fallback that changes semantics.** If the API is missing, disable the
+  feature. A partial write leaves the system in a state the API was there to prevent — the old
+  `FrequencyHelper` fallback set frequency fields directly and skipped Create's network
+  re-keying, leaving links transmitting on their old frequency (REF-02).
+- Permission checks fail **closed**: `VoidLinkHelper#canInteract` answers "no" when ownership
+  cannot be verified while the mod is installed (POL-01).
+
+**TinyCreate is a special case**: reflection is restricted to *fields*, never the method table —
+see invariant 1 above, which is now backed by a stack trace.
 
 ## Failure handling
 

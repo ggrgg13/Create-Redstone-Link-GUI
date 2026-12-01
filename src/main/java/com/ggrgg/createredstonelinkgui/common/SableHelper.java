@@ -20,7 +20,7 @@ public class SableHelper {
     private static Method distanceSqMethod;
     private static Object instance;
 
-    private static void check() {
+    private static synchronized void check() {
         if (checked) return;
         checked = true;
         try {

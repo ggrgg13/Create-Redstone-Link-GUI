@@ -11,12 +11,12 @@ tracker** — tick items as they land, per the rules in [`README.md`](README.md)
 | Phase | Theme | Items | Done | Status |
 |---|---|---|---|---|
 | 0 | Correctness & safety | 5 | 5 | **Done** |
-| 0.5 | Audit inherited assumptions | 5 | 1 | **In progress** |
+| 0.5 | Audit inherited assumptions | 5 | 2 | **In progress** |
 | 1 | Robustness & observability | 5 | 5 | **Done** |
 | 2 | Consolidation & cleanup | 6 | 6 | **Done** |
 | 3 | Test coverage | 4 | 2 | **In progress — headless tier landed** |
 | 4 | Release & ecosystem | 5 | 3 | Backlog |
-| — | **Total** | **30** | **22** | |
+| — | **Total** | **30** | **23** | |
 
 Effort: **S** ≤ 1 h · **M** ≈ half day · **L** ≥ 1 day.
 
@@ -294,7 +294,7 @@ because of the REL-01 bump.
 
 ### AUD-02 · Re-verify the reflection policy — **S**
 
-- [ ] **Status** — todo
+- [x] **Status** — done (1.21.1-1.9.2) — **policy rewritten; the code was violating it**
 
 **The assumption.** Reflection is acceptable for optional mods but never for Create; the
 lazily-initialised `check()` pattern is the right shape; `Class.forName` guarding is sufficient.
@@ -312,8 +312,35 @@ latest 1.21.1 Create jars. (2) For one optional mod, compare the current reflect
 a `ModList.get().isLoaded(...)`-gated direct call, and note which is simpler and which fails
 more safely when absent. (3) Confirm or refute that `check()` can be reached concurrently.
 
+**Result.**
+
+1. *API drift:* `javap` against Create `6.0.11-346` (newest 1.21.1 on maven.createmod.net) shows
+   `setFrequency(boolean, ItemStack)`, `getNetworkKey()`, `notifySignalChange()`,
+   `Frequency#of(ItemStack)` and `Frequency#getStack()` all still public, with signatures identical
+   to the pinned `6.0.10-280`. A Create bump is therefore not a reason to reflect.
+2. *Bridge comparison:* the mod already contains both patterns. JEI and EMI are `compileOnly` +
+   typed direct calls, gated by the host mod's own plugin loader — no reflection, no `Class.forName`,
+   and a wrong signature is a compile error. Create Utilities, Sable and CPS are reflective because
+   none publishes an artifact this project can compile against. The compile-time path is strictly
+   simpler and fails earlier; reflection is only justified by a missing maven coordinate.
+3. *Concurrency:* confirmed hazardous. The probes were plain `boolean checked` flags reached from
+   enqueued payload tasks, i.e. more than one thread; an unsynchronised probe can publish a
+   half-initialised set of statics (a thread seeing `checked = true` before `voidSetFrequency` is
+   assigned concludes "API missing"). Every probe is now `synchronized`.
+
+**The finding that mattered: the code did not follow its own policy.** `FrequencyHelper` was
+reflecting on `LinkBehaviour` — a *compile dependency* — and it carried a silent
+`frequencyFirst`/`frequencyLast` field-mutation fallback, which the policy also forbids. Both are
+gone (REF-01, REF-02). An audit that only re-read the doc would have missed it.
+
+**Outcome.** `AGENTS.md` *Reflection policy* rewritten around a decision rule: never reflect on a
+compile dependency; prefer `compileOnly` + presence-gated direct call when a maven exists; when it
+does not, use one synchronized probe, debug-on-absent, warn-once-on-broken, no semantic-changing
+field fallbacks, permission checks failing closed.
+
 **Acceptance.** Policy rewritten with an explicit statement of what reflection buys, and
 whether a presence-check-plus-direct-call alternative is preferred for new integrations.
+→ Done.
 
 ---
 

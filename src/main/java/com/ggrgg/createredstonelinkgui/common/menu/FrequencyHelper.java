@@ -134,7 +134,7 @@ public class FrequencyHelper {
      * a present-but-broken API is logged at warn, because that means a Create Utilities update has
      * moved something we depend on.
      */
-    private static void resolveVoidLink() {
+    private static synchronized void resolveVoidLink() {
         if (voidResolved) {
             return;
         }

@@ -40,7 +40,7 @@ public class VectorThrusterHelper {
     private static Method METHOD_testHit;
     private static Method METHOD_getStack;
 
-    private static void check() {
+    private static synchronized void check() {
         if (checked) return;
         checked = true;
         try {
