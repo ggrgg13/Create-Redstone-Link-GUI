@@ -118,11 +118,6 @@ public class FrequencyPresetPanel {
     private static final int TEX_WIDTH = 256;
     private static final int TEX_HEIGHT = 256;
 
-    // ==================== 纹理可用性 ====================
-    private static boolean isTextureAvailable() {
-        return true;
-    }
-
     // ==================== 实例字段 ====================
     private final FrequencyPresetData presetData;
     private final BlockPos linkPos;
@@ -350,27 +345,6 @@ public class FrequencyPresetPanel {
         return false;
     }
 
-    // ==================== 辅助绘制方法（回退用） ====================
-    private void drawSlotBackground(GuiGraphics graphics, int x, int y) {
-        graphics.fill(x - 1, y - 1, x + SLOT_SIZE + 1, y + SLOT_SIZE + 1, 0xFF555555);
-        graphics.fill(x, y, x + SLOT_SIZE, y + SLOT_SIZE, 0xFF333333);
-    }
-
-    private void drawButton(GuiGraphics graphics, int x, int y, String label, boolean hovered, boolean enabled) {
-        if (!enabled) {
-            graphics.fill(x, y, x + BTN_SIZE, y + BTN_SIZE, 0xFF444444);
-            graphics.fill(x + 1, y + 1, x + BTN_SIZE - 1, y + BTN_SIZE - 1, 0xFF333333);
-            Font font = Minecraft.getInstance().font;
-            graphics.drawString(font, label, x + 4, y + 3, 0xFF888888, false);
-            return;
-        }
-        graphics.fill(x, y, x + BTN_SIZE, y + BTN_SIZE, 0xFF4488EE);
-        graphics.fill(x + 1, y + 1, x + BTN_SIZE - 1, y + BTN_SIZE - 1,
-            hovered ? 0xFF77BBFF : 0xFF5599FF);
-        Font font = Minecraft.getInstance().font;
-        graphics.drawString(font, label, x + 4, y + 3, 0xFFFFFFFF, false);
-    }
-
     private boolean isHovered(int mouseX, int mouseY, int x, int y, int w, int h) {
         return mouseX >= x && mouseX <= x + w && mouseY >= y && mouseY <= y + h;
     }
@@ -390,19 +364,5 @@ public class FrequencyPresetPanel {
         return new Rect2i(panelX + BG_OFFSET_X, panelY, PANEL_WIDTH - BG_OFFSET_X, PANEL_HEIGHT);
     }
 
-    public Rect2i getBounds() {
-        return new Rect2i(panelX, panelY, PANEL_WIDTH, PANEL_HEIGHT);
-    }
-
-    /**
-     * The rendered background offset in the X direction (negative = panel extends leftwards).
-     */
-    public int getBgOffsetX() {
-        return BG_OFFSET_X;
-    }
-
-    public int getPanelX() { return panelX; }
-    public int getPanelY() { return panelY; }
     public FrequencyPresetData getPresetData() { return presetData; }
-    public BlockPos getLinkPos() { return linkPos; }
 }

@@ -13,10 +13,10 @@ tracker** — tick items as they land, per the rules in [`README.md`](README.md)
 | 0 | Correctness & safety | 5 | 5 | **Done** |
 | 0.5 | Audit inherited assumptions | 5 | 1 | **In progress** |
 | 1 | Robustness & observability | 5 | 5 | **Done** |
-| 2 | Consolidation & cleanup | 6 | 0 | Blocked on Phase 1 |
+| 2 | Consolidation & cleanup | 6 | 1 | **In progress** |
 | 3 | Test coverage | 4 | 2 | **In progress — headless tier landed** |
 | 4 | Release & ecosystem | 5 | 1 | Backlog |
-| — | **Total** | **30** | **14** | |
+| — | **Total** | **30** | **15** | |
 
 Effort: **S** ≤ 1 h · **M** ≈ half day · **L** ≥ 1 day.
 
@@ -600,7 +600,7 @@ chain, with the typed variants expressed as thin wrappers if still wanted.
 
 ### REF-09 · Delete dead code — **S**
 
-- [ ] **Status** — todo
+- [x] **Status** — done (1.21.1-1.9.2)
 
 **Problem.** ~150 lines of unreachable surface, most misleadingly a set of fallback drawing
 helpers that imply a rendering path that does not exist.
@@ -610,7 +610,15 @@ helpers that imply a rendering path that does not exist.
 `#drawButton`, `#getBounds`, `#getBgOffsetX`, `#getPanelX`, `#getPanelY`, `#getLinkPos`;
 `TinyRedstoneCreateCompatibility#isTransmitter`.
 
-**Acceptance.** Build clean, no references in the tree, no behaviour change.
+**Delivered.** All of the above removed. Every symbol was checked first for references — each had
+exactly one hit, its own declaration — except `isTransmitter`, which has many: those are
+`TinyRedstoneLinkMenu#isTransmitter` and `TinyRedstoneCreateCompatibility#isTransmitter` sharing a
+name, and only the compat one (which nothing called) was deleted. The menu's version is live and
+untouched. `getVisualBounds` and `getPresetData` are also live and kept.
+
+Build clean, gametests still pass.
+
+**Acceptance.** Build clean, no references in the tree, no behaviour change. → Satisfied.
 
 ---
 

@@ -22,7 +22,6 @@ public class VoidLinkMenu extends AbstractLinkMenu {
     @Override
     public Object getBehaviour() { return this.behaviour; }
 
-    public Object getBehaviourRaw() { return this.behaviour; }
 
     public VoidLinkMenu(int containerId, Inventory playerInventory, BlockPos pos) {
         super(containerId, playerInventory, pos, TYPE.get());

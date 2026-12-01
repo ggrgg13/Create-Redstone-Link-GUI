@@ -157,20 +157,6 @@ public class TinyRedstoneCreateCompatibility {
         }
     }
 
-    // ==================== Transmitter read ====================
-
-    public static boolean isTransmitter(Object cell) {
-        Object provider = getLinkProvider(cell);
-        if (provider == null) return true;
-        try {
-            Method method = findDeclaredMethod(provider.getClass(), "isTransmitter");
-            if (method == null) return true;
-            return (boolean) method.invoke(provider);
-        } catch (Exception e) {
-            return true;
-        }
-    }
-
     /**
      * Set the {@code dirty} flag on TinyRedstoneLink via field reflection.
      * This triggers updatePowerState() on the next tick for visual updates.
