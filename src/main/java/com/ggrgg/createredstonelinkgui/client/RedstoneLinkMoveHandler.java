@@ -42,6 +42,9 @@ public class RedstoneLinkMoveHandler {
         Minecraft mc = Minecraft.getInstance();
         Level level = mc.level;
         if (level == null) return;
+        // Moving is disabled server-side when the range is 0; do not put the player into a mode
+        // that can only fail.
+        if (!Config.isMoveEnabled()) return;
 
         BlockState state = level.getBlockState(pos);
         sourcePos = pos;

@@ -131,6 +131,7 @@
 | I2 | Set `CLICK_MODE = SLOT`. | Right-clicking only on the frequency **slot hitbox** opens the GUI. |
 | I3 | Set `CLICK_MODE = SHIFT_BLOCK`. | Sneak + right-click anywhere on the block opens the GUI. |
 | I4 | Set `MOVE_RANGE` to a new value in common config. | The relocate range respects the new limit (default: 24, max: 256). |
+| I5 | Set `MOVE_RANGE` to `0` in common config, restart, then open a link GUI and click **Move**. | Nothing happens — move mode does not start, and no highlight appears. Requires a restart since it gates the client entry point too. |
 
 ---
 

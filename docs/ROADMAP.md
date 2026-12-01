@@ -10,13 +10,13 @@ tracker** — tick items as they land, per the rules in [`README.md`](README.md)
 
 | Phase | Theme | Items | Done | Status |
 |---|---|---|---|---|
-| 0 | Correctness & safety | 5 | 4 | **Open — SEC-02 left** |
+| 0 | Correctness & safety | 5 | 5 | **Done** |
 | 0.5 | Audit inherited assumptions | 5 | 0 | **Open — start alongside Phase 0** |
 | 1 | Robustness & observability | 5 | 0 | Blocked on Phase 0 |
 | 2 | Consolidation & cleanup | 6 | 0 | Blocked on Phase 1 |
 | 3 | Test coverage | 4 | 2 | **In progress — headless tier landed** |
 | 4 | Release & ecosystem | 5 | 1 | Backlog |
-| — | **Total** | **30** | **7** | |
+| — | **Total** | **30** | **8** | |
 
 Effort: **S** ≤ 1 h · **M** ≈ half day · **L** ≥ 1 day.
 
@@ -91,7 +91,7 @@ only proof.
 
 ### SEC-02 · Decide and implement the protection-mod contract — **S**
 
-- [ ] **Status** — todo
+- [x] **Status** — done (1.21.1-1.9.2)
 
 **Problem.** Even with SEC-01, third-party protection mods that hook `BlockEvent.BreakEvent`
 / `PlayerInteractEvent` cannot veto our server-side edits, because we never fire a vanilla
@@ -102,8 +102,22 @@ position (or document explicitly that the feature intentionally bypasses protect
 let server owners disable it with a config flag). Prefer the config flag plus a documented
 limitation over a half-working event hack. Record the outcome in the Decision log below.
 
+**Delivered.** Config flag, as the item preferred. `moveRange` now accepts `0`, meaning
+"relocating disabled": `Config.isMoveEnabled()` gates both the server handler (so a hand-crafted
+move payload is refused, not merely hidden) and the client entry point (so the player is never put
+into a mode that can only fail). The limitation is documented for server operators in
+`README.md`.
+
+The `BreakEvent` half was rejected on purpose. Firing a break event without breaking anything
+would drive every listener that expects a real removal — drops, stats, adjacent-block updates — and
+the placement half would need `EntityPlaceEvent` to match, which is a bigger behavioural surface
+than the feature justifies. A config flag that genuinely works beats an event pair that half
+works.
+
 **Acceptance.** Either the move respects a protection mod that cancels `BreakEvent`, or the
 limitation is stated in `README.md` and gated behind `MOVE_RANGE = 0`-style disabling.
+→ The second branch, both halves: documented in `README.md`, gated in code, and asserted by
+`moveIsRefusedWhenDisabledByConfig`.
 
 ---
 
@@ -757,6 +771,7 @@ into the shared overlay texture.
 | — | Preset sync body is `serializeNBT`, not `toTagList` | `toTagList` produces the clipboard shape (`First`/`Last` per row), which would need re-converting on the client. `serializeNBT` is the attachment's own form and is already round-trip-tested. The plan named `toTagList`; this is a deliberate substitution. |
 | — | `PresetSyncPayload.send` is guarded on `hasChannel` | NeoForge throws when a custom payload is sent to a connection that never negotiated it. Guards are the documented way to ship an optional server→client payload, so a client without the channel loses sync rather than crashing the server. |
 | — | Preset sync split into `create` / `applyTo` / `send` | Only `send` needs a live connection. Splitting lets a gametest drive the whole data path — mutate, build, encode/decode, apply — which is otherwise untestable without a client. |
+| — | SEC-02 solved with a config flag, not `BlockEvent.BreakEvent` | Firing a break event without breaking anything drives listeners that expect a real removal (drops, stats, neighbour updates), and the placement half would need `EntityPlaceEvent` to match. `moveRange = 0` disables relocating outright — enforced server-side and client-side — which is a working opt-out rather than a half-working veto hook. |
 
 ## Open questions
 

@@ -1,5 +1,6 @@
 package com.ggrgg.createredstonelinkgui.gametest;
 
+import com.ggrgg.createredstonelinkgui.Config;
 import com.ggrgg.createredstonelinkgui.common.network.RedstoneLinkMovePayload;
 import com.simibubi.create.AllBlocks;
 import com.simibubi.create.content.redstone.link.RedstoneLinkBlock;
@@ -8,7 +9,9 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.neoforged.neoforge.gametest.GameTestHolder;
@@ -29,6 +32,7 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 public class LinkMoveGameTests {
 
     private static final String TEMPLATE = "empty";
+    private static final BlockPos LINK_POS = new BlockPos(2, 1, 2);
 
     @GameTest(template = TEMPLATE)
     public static void sameFaceRejectsStatesWithoutAFacingProperty(GameTestHelper helper) {
@@ -88,5 +92,40 @@ public class LinkMoveGameTests {
         helper.assertTrue(placed.hasProperty(BlockStateProperties.FACING),
             "Create's redstone link extends WrenchableDirectionalBlock and must expose FACING");
         helper.succeed();
+    }
+
+    /**
+     * SEC-02: moving is a server-side block edit that fires no vanilla block event, so protection
+     * mods cannot veto it. {@code moveRange = 0} is the documented opt-out and must actually
+     * refuse the move rather than merely being described as doing so.
+     */
+    @GameTest(template = TEMPLATE)
+    public static void moveIsRefusedWhenDisabledByConfig(GameTestHelper helper) {
+        BlockPos target = new BlockPos(6, 1, 6);
+        helper.setBlock(LINK_POS, AllBlocks.REDSTONE_LINK.get());
+
+        helper.startSequence()
+            .thenIdle(2)
+            .thenExecute(() -> {
+                BlockPos absSource = helper.absolutePos(LINK_POS);
+                BlockPos absTarget = helper.absolutePos(target);
+                ServerPlayer player = TestPlayers.playerAt(helper, absSource, GameType.SURVIVAL);
+
+                int original = Config.MOVE_RANGE.get();
+                try {
+                    Config.MOVE_RANGE.set(0);
+                    helper.assertTrue(!Config.isMoveEnabled(), "moveRange 0 must report as disabled");
+
+                    RedstoneLinkMovePayload.handleServer(
+                        new RedstoneLinkMovePayload(absSource, absTarget, Direction.UP),
+                        new FakePayloadContext(player));
+
+                    helper.assertBlockPresent(AllBlocks.REDSTONE_LINK.get(), LINK_POS);
+                    helper.assertBlockNotPresent(AllBlocks.REDSTONE_LINK.get(), target);
+                } finally {
+                    Config.MOVE_RANGE.set(original);
+                }
+            })
+            .thenSucceed();
     }
 }

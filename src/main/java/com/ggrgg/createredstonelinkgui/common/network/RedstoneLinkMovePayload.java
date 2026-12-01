@@ -62,6 +62,11 @@ public record RedstoneLinkMovePayload(BlockPos sourcePos, BlockPos targetPos, Di
 
             if (!level.isLoaded(targetPos)) return;
 
+            // A move performs a server-side block edit and fires no vanilla block event, so a
+            // region-protection mod has no way to veto it. Setting moveRange to 0 is the
+            // supported opt-out for servers that cannot allow that (SEC-02).
+            if (!Config.isMoveEnabled()) return;
+
             // A move removes a block from the source and places one at the target, so both
             // positions need permission — checking only the source would let a player delete a
             // link into (or out of) a protected region.
