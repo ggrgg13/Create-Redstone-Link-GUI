@@ -1,6 +1,6 @@
 ## Changelog
 
-# Unreleased
+# 1.21.1-1.9.3
 
 - Setting `moveRange` to 0 now disables relocating links entirely (for servers where claim mods must not be bypassed); see the README
 - Presets now sync from the server to your client: Copy immediately enables Paste on that row, and presets show up when you reopen the link GUI
