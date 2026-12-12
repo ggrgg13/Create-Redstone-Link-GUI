@@ -14,9 +14,9 @@ tracker** — tick items as they land, per the rules in [`README.md`](README.md)
 | 0.5 | Audit inherited assumptions | 5 | 5 | **Done** |
 | 1 | Robustness & observability | 5 | 5 | **Done** |
 | 2 | Consolidation & cleanup | 7 | 7 | **Done** |
-| 3 | Test coverage | 7 | 6 | **In progress — TST-07 planned** |
+| 3 | Test coverage | 7 | 7 | **Done** |
 | 4 | Release & ecosystem | 5 | 5 | **Done** |
-| — | **Total** | **34** | **33** | |
+| — | **Total** | **34** | **34** | |
 
 Effort: **S** ≤ 1 h · **M** ≈ half day · **L** ≥ 1 day.
 
@@ -852,7 +852,8 @@ access comes from `RegistryAccess.fromRegistryOfRegistries(BuiltInRegistries.REG
 Landed: `PayloadCodecTest` (all 11 codecs round-trip, byte-exact width, empty-stack semantics,
 distinct namespaced type ids, documented absence of codec-level validation) and
 `FrequencyPresetDataTest` (NBT round-trip, clipboard tag shape, per-row isolation, index
-bounds). `PipelineSmokeTest` pins the `ItemStack.equals`-is-identity trap. 25 tests, ~11 s.
+bounds). `PipelineSmokeTest` pins the `ItemStack.equals`-is-identity trap. 25 tests when this item
+closed, ~11 s; **38 today** (the geometry and convention suites came later).
 
 The `slotIndex` bounds group already paid for itself — see the Decision log.
 
@@ -1073,7 +1074,7 @@ reachable.
 
 ### TST-07 · Manual matrix for the invariants no tier can automate — **S**
 
-- [ ] **Status** — todo
+- [x] **Status** — done (1.21.1-1.9.3)
 
 **Problem.** Several AGENTS.md invariants are verified by reading, not by a test, and the
 automatic tiers structurally cannot cover them (dedicated server only, or client-only). Left
@@ -1093,6 +1094,20 @@ unlisted, they decay into folklore.
 
 **Acceptance.** Every invariant above has either a green automatic tier or a manual row, and
 AGENTS.md says which. No invariant is left claiming "verified" without naming the check.
+
+**Delivered.** The table above now lives in `docs/TEST-PROCEDURE.md` section P, as a
+rule-to-check matrix with a column for *who* checks it — including "none" rows, which are
+deliberate rather than omissions:
+
+- Invariant 1 has no manual row: `TinyCreateAuditGameTests` asserts that method access *throws*,
+  so a human repeating it proves nothing new. The row is marked *no-ops in CI* instead.
+- Invariants 4 and 5 have no manual row at all; their automated checks are the whole verification.
+- Invariant 3 splits: the server half is gametested, the client-side optimistic flip is **P2**.
+- The two reflective infrastructure rules (Sable, Aeronautics) name the audit test *and* the manual
+  rows, because the audit cannot build a sublevel and M5 has no automated counterpart.
+
+`AGENTS.md` carries the same statement inline on each Hard invariant ("How it is checked"), so a
+reader of the rule does not have to find this document to know whether it is enforced or trusted.
 
 ---
 

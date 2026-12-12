@@ -26,8 +26,8 @@ those tests implement, and is only needed by hand to re-confirm behaviour after 
 | REF-07 preset layout | C1–C8, D1–D7 *(automated)* |
 | REL-02 JEI in dev | J1, J2 |
 | Slot isolation regressions | L1–L5 *(automated)* |
-| Sable sublevels (TST-06) | M1–M4 (manual — needs Sable + sable-companion installed) |
-| Invariants no tier can automate (TST-07) | P1, P2, M5 |
+| Sable sublevels (TST-06) | M1–M4 (manual — needs Sable + sable-companion installed); API and Euclidean no-op automated in `SableAuditGameTests` |
+| Invariants no tier can automate (TST-07) | P1, P2, M5 — the full rule-to-check table is at the head of section P |
 
 Automated coverage lives in `src/test/java/.../gametest` and `.../unit`; see `AGENTS.md` *Tests*.
 
@@ -238,6 +238,24 @@ The spectator and adventure-mode rows are covered automatically by
 
 Each row verifies a rule in `AGENTS.md` that cannot be asserted from a dedicated-server
 gametest or a unit test. Keep them in sync with the *Hard invariants* list.
+
+**Where each rule is checked.** `AGENTS.md` states this per invariant; this table is the whole
+picture in one place, so nobody re-walks a row that is already asserted — or assumes a row exists
+that does not. "None" is a deliberate answer, not an omission: repeating an automated assertion by
+hand proves nothing.
+
+| Rule (`AGENTS.md`) | Automated | Manual |
+|---|---|---|
+| 1 · TinyCreate method table | `TinyCreateAuditGameTests` — **no-ops in CI** (mod not installed) | none — the audit asserts that method access *throws*, so a manual repeat adds nothing |
+| 2 · `mod_version` is the protocol version | none, and not automatable headlessly | **P1** |
+| 3 · Server authority, no silent optimistic write | `LinkPermissionGameTests`, `LinkProtectionGameTests`, `LinkPayloadGameTests` | **P2** (client-side flip), O5/O6 (claim mod) |
+| 4 · Preset data in a player attachment | `FrequencyPresetDataTest`, `PresetSyncGameTests` | none |
+| 5 · `enqueueWork` and `PayloadGuards` in every handler | `PayloadHandlerConventionTest` (scans `common/network` source) | none |
+| Sable sublevels | `SableAuditGameTests` — **no-ops in CI**; asserts the reflected API and that ordinary world distances are unchanged, not the cross-space case | **M1–M4** |
+| Aeronautics receivers | none | **M5** |
+
+A row marked *no-ops in CI* is only exercised when the optional mod is in `run/mods`; a red
+result there means the rule it guards has died, not that the optional mod is broken.
 
 | # | Action | Expected Result |
 |---|---|---|
