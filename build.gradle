@@ -226,6 +226,10 @@ tasks.withType(JavaCompile).configureEach {
 // *discovery* is still plain Gradle and defaults to JUnit 4 unless told otherwise.
 tasks.named('test', Test).configure {
     useJUnitPlatform()
+    // The convention test (ROADMAP TST-05) reads main sources as text. NeoForge's `junit` run
+    // type does not promise a working directory inside the project, so pass the source root over
+    // instead of guessing from user.dir.
+    systemProperty 'createredstonelinkgui.mainSources', sourceSets.main.java.srcDirs.first().absolutePath
 }
 
 // IDEA no longer automatically downloads sources/javadoc jars for dependencies, so we need to explicitly enable the behavior.

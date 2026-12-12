@@ -7,13 +7,17 @@ made ready for cross-referencing without hunting for repositories.
 licenses. They live **outside the mod repository**, at the workspace root:
 
 ```
-E:\modmaking\                       <- workspace root
-├── Create-Redstone-Link-GUI\       <- this repository
-└── _references\                    <- cloned reference sources (not in git)
-    ├── Create\
-    ├── Ponder\
+<workspace>/                 <- the directory this repository was cloned into
+├── <this-repository>/       <- repository root (any name)
+└── _references/             <- cloned reference sources (not in git)
+    ├── Create/
+    ├── Ponder/
     └── ...
 ```
+
+Paths in this file are written relative to the workspace root or to the repository root so that
+they hold on any machine; `_references/` is resolved as the parent of the repository directory by
+both setup scripts, never hard-coded.
 
 Setup is one command — see [Fetching the sources](#fetching-the-sources).
 
@@ -237,8 +241,8 @@ Paths differ from most repos: JEI keeps its API under `Common/src/api/java/`, EM
 
 | Thing | Why not | Where to get it |
 |---|---|---|
-| **NeoForge** | Very large; sources are already generated locally | `Create-Redstone-Link-GUI/build/moddev/artifacts/neoforge-21.1.1-sources.jar` after any `./gradlew` run. Decompile/extract that instead of cloning. |
-| **Minecraft** | Not distributable, and NeoForm already decompiles it | same `build/moddev/artifacts/` directory |
+| **NeoForge** | Very large; sources are already generated locally | `build/moddev/artifacts/neoforge-<neo_version>-sources.jar` (repository-relative) after any `./gradlew` run. Decompile/extract that instead of cloning. |
+| **Minecraft** | Not distributable, and NeoForm already decompiles it | same `build/moddev/artifacts/` directory (repository-relative) |
 | **Catnip** | Ships inside Ponder (see above) | `_references/Ponder` |
 
 ## Refreshing
