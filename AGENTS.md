@@ -262,8 +262,8 @@ worth checking before every change under `common/` rather than after.
    `PresetSyncGameTests`, both in CI.)*
 
 5. **All packet handlers run inside `context.enqueueWork(...)`.** Keep that; payload handling
-   runs off-thread. *(How it is checked: a source-level test is planned, ROADMAP TST-05 — until it
-   exists this is enforced by review only.)*
+   runs off-thread. *(How it is checked: `PayloadHandlerConventionTest` — it reads the source and
+   fails on any `handleServer` that does not, ROADMAP TST-05.)*
 
 ## Sublevels (Sable): distance is not vanilla
 
@@ -374,7 +374,9 @@ only acceptable for the expected "optional mod is not installed" case. Never use
   `notSpectator` for handlers that only write the sender's own attachment. These features perform
   no vanilla block interaction, so nothing — permissions, spawn protection, protection mods — is
   checked for free. A handler without the guard is a security bug, not a style issue. See ROADMAP
-  SEC-01/SEC-02.
+  SEC-01/SEC-02. `PayloadHandlerConventionTest` enforces this by scanning `common/network`: a
+  payload with no `handleServer` must be listed in that test's `NO_SERVER_HANDLER` with a reason,
+  so the check cannot be satisfied by renaming the handler.
 - **`canEdit` alone does not cover claim mods.** It reaches vanilla `Level#mayInteract`, which is
   spawn protection and the world border only. Use `canModifyBlock` (posts `BlockEvent.BreakEvent`)
   or `canPlaceBlock` (posts `BlockEvent.EntityPlaceEvent`), which is how a protection mod gets a

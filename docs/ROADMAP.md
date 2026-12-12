@@ -14,9 +14,9 @@ tracker** — tick items as they land, per the rules in [`README.md`](README.md)
 | 0.5 | Audit inherited assumptions | 5 | 5 | **Done** |
 | 1 | Robustness & observability | 5 | 5 | **Done** |
 | 2 | Consolidation & cleanup | 7 | 7 | **Done** |
-| 3 | Test coverage | 7 | 4 | **In progress — TST-05/06/07 planned** |
+| 3 | Test coverage | 7 | 5 | **In progress — TST-06/07 planned** |
 | 4 | Release & ecosystem | 5 | 5 | **Done** |
-| — | **Total** | **34** | **31** | |
+| — | **Total** | **34** | **32** | |
 
 Effort: **S** ≤ 1 h · **M** ≈ half day · **L** ≥ 1 day.
 
@@ -964,7 +964,7 @@ marking every row as automated or manual, so nobody re-walks a row that is alrea
 
 ### TST-05 · Source-level test for the handler conventions — **S**
 
-- [ ] **Status** — todo
+- [x] **Status** — done (1.21.1-1.9.3)
 
 **Problem.** Two AGENTS.md rules have no enforcement: "all packet handlers run inside
 `context.enqueueWork(...)`" (invariant 5) and "every payload handler calls `PayloadGuards`"
@@ -986,6 +986,26 @@ Falsify it: delete a guard from one handler and confirm the test names that file
 
 **Acceptance.** The test fails if a new block-touching payload omits `PayloadGuards`, and passes
 on the current tree.
+
+**Delivered.** `PayloadHandlerConventionTest` (two tests, ~300 lines of file-scanning plus the
+rules). Design choices worth recording:
+
+- `build.gradle` passes `createredstonelinkgui.mainSources` to the test JVM. NeoForge's
+  `junit` run type gives no guarantee that `user.dir` is the project, so the source root is
+  handed over rather than guessed; the test still falls back to `src/main/java` for an IDE run.
+- The check is **both directions**. A payload source with no `handleServer` must appear in
+  `NO_SERVER_HANDLER` with a reason (`PresetSyncPayload`, server-to-client). Without that rule a
+  rename of `handleServer` would leave every file "unguarded" and silently pass; with it, the
+  rename fails the test.
+- Comments and literals are blanked before matching, so a guard named in a Javadoc — or a
+  `PayloadGuards` mentioned in a comment left by someone who deleted the call — cannot satisfy
+  the assertion. Bodies are brace-matched from each `handleServer` declaration, so the call has
+  to be *inside* the method, not merely somewhere in the file.
+- `exemptionsAreAccurate` fails on a stale exemption, catching the other direction of rot.
+
+**Falsification.** Removing both guard calls from `RedstoneLinkFrequencyPayload#handleServer`
+makes the test fail with `RedstoneLinkFrequencyPayload: handleServer does not call a
+PayloadGuards method`. The failure names the file and the rule, as intended.
 
 ---
 
