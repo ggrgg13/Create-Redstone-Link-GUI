@@ -1066,6 +1066,17 @@ world points still measure Euclidean. Both no-op without the companion, so CI is
 `ordinaryworldpositionsmeasureeuclidean` went red with "distance from a point to itself is not zero
 under SableHelper". Restored and re-run green.
 
+**Executed against a real install.** `scripts/fetch-test-mods.ps1` downloads the pinned optional
+mods into `run/mods`; with Sable `1.2.2` present the audit ran for real and logged
+`companion API: INSTANCE=true method=true (INSTANCE=dev.ryanhcode.sable.ActiveSableCompanion)`, with
+all 49 gametests green — so the `volatile` fast path measures through the actual projection in
+ordinary world play, rather than that being inferred from the source.
+
+**Sable 2.x cannot be used here.** It declares `neoforge [21.1.228,)` against this project's pin of
+21.1.219, and FML refuses to load it (`Missing or unsupported mandatory dependencies`) — the same
+failure shape as Create's floor. 1.2.2 is the newest 1.21.1 build that accepts 21.1.219 and bundles
+the identical `sable-companion 1.6.0`, so the audited API is unchanged. See the Decision log.
+
 **Still manual.** `SableAuditGameTests` cannot build a sublevel — that needs Sable's construction
 path and a physics tick — so M1–M4 remain the only evidence that a link on a ship is actually
 reachable.
@@ -1274,6 +1285,7 @@ which had reproduced the removed strings); `build` and `runGameTestServer` clean
 | — | SEC-02's config flag was replaced by real protection-mod vetoes (1.21.1-1.9.3) | The original reasoning — that posting `BreakEvent` would drive drops, stats and neighbour updates — was wrong: those come from `Level#destroyBlock`, not from the event, whose listeners can only veto. Create itself posts `BreakEvent` as a permission probe (`IWrenchable`, `FactoryPanelBlock`), and `ServerLevel#mayInteract` covers only spawn protection and the world border, so `canEdit` never covered claim mods. `moveRange = 0` stays as a blunt opt-out. |
 | — | `PlayerInteractEvent.RightClickBlock` is never posted as a permission probe | Create's own handlers act on it — `WrenchEventHandler` rotates a block for a held wrench, `ClipboardValueSettingsHandler` copies settings — so a speculative post performs the interaction instead of asking about it. `BreakEvent` and `EntityPlaceEvent` are safe because listeners only veto. |
 | — | `README.md` is the maintainer's file; agents may not edit it | It is the public storefront, written in the maintainer's voice. Other files must not point at README sections either — a changelog line once said 'see the README' for a section the maintainer then deleted. |
+| — | Optional test mods are downloaded by `scripts/fetch-test-mods.*`, pinned to Sable 1.2.2 | Sable 2.x declares `neoforge [21.1.228,)` and FML refuses to load it against the `neo_version` pin (21.1.219), so the audit could not run at all with the newest build. 1.2.2 is the newest 1.21.1 build that accepts 21.1.219 and bundles the identical `sable-companion 1.6.0`, so the API under audit is the same. Raising the pin just to run the newest Sable would raise this mod's published minimum NeoForge version for every user — a real compatibility cost for a test — so the pin stays and the test mod is versioned instead. |
 ## Open questions
 
 1. Does the preset panel bug reproduce on a dev client as described, or is there a sync path

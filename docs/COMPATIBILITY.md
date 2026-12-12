@@ -85,15 +85,16 @@ are not made sublevel-aware for us**. See AGENTS.md *Sublevels (Sable)*.
 | Preset sync | `PresetSyncGameTests` | D6/D7 | CI |
 | TinyCreate method-table rule | `TinyCreateAuditGameTests` | — | **no-ops in CI** (mod absent) |
 | Create Utilities / CPS bridges | none | G1–G3, F1–F3 | reflective; a rename is caught only by the warn-once log |
-| Sable sublevels | `SableAuditGameTests` | M1–M4 | **no-ops in CI** (companion absent); asserts the API `SableHelper` reflects on, and that ordinary world distances still measure Euclidean. It cannot build a real sublevel, so the cross-space case itself stays manual |
+| Sable sublevels | `SableAuditGameTests` | M1–M4 | **no-ops in CI** (companion absent); asserts the API `SableHelper` reflects on, and that ordinary world distances still measure Euclidean. Executed against Sable 1.2.2 via `scripts/fetch-test-mods.ps1` (INSTANCE and method both resolved, 49/49 green). It cannot build a real sublevel, so the cross-space case itself stays manual |
 | Aeronautics receivers | none | see TestProcedure M5 | supported via the generic `LinkBehaviour` path |
 
 ## Known gaps
 
 1. **The cross-space half of the Sable rule is untested.** `SableAuditGameTests` (TST-06) asserts
-   the reflected API and that the projection is a no-op outside plots, but it cannot construct a
-   sublevel — that needs Sable's own construction path and a physics tick. So "a player on land can
-   reach a link on a ship" is still proved only by TestProcedure M1–M4.
+   the reflected API and that the projection is a no-op outside plots — verified against a real
+   install (Sable 1.2.2) — but it cannot construct a sublevel. That needs Sable's own construction
+   path and a physics tick. So "a player on land can reach a link on a ship" is still proved only by
+   TestProcedure M1–M4.
 2. **Reflective bridges have no CI signal when they break.** They log once and disable. Only the
    Sable bridge has an audit test, and it no-ops without the companion; Create Utilities and Create:
    Propulsion Simulated have none, which is accepted rather than planned.

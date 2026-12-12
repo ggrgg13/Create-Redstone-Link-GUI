@@ -237,6 +237,32 @@ Plugin APIs for ghost-ingredient drag and exclusion areas.
 Paths differ from most repos: JEI keeps its API under `Common/src/api/java/`, EMI under
 `xplat/src/main/java/`.
 
+## Test mods (run/mods)
+
+A second, smaller set of downloads: the optional mods the audit gametests need at **runtime**. They
+are binaries, not analysed source, so they are not clones and not in `_references/` — they go into
+`run/mods`, which is gitignored, and a fresh checkout has none of them.
+
+```bash
+pwsh ./scripts/fetch-test-mods.ps1      # Windows
+./scripts/fetch-test-mods.sh            # Linux / macOS / Git Bash
+```
+
+Both download into `<repo>/run/mods`, skip anything already present, and verify a pinned SHA-1,
+removing the file and failing the run on a mismatch. Without these jars `TinyCreateAuditGameTests`
+and `SableAuditGameTests` no-op, which is what keeps CI green — so they are only downloaded when
+someone wants to exercise the audits.
+
+| Mod | Version | Why this version |
+|---|---|---|
+| [Sable](https://modrinth.com/mod/sable) | `1.2.2` | The 2.x line declares `neoforge [21.1.228,)` and FML refuses to load it against `neo_version` 21.1.219. 1.2.2 is the newest 1.21.1 build that accepts 21.1.219, and it bundles the **same** `sable-companion 1.6.0`, so the audited API is identical. Revisit when the pin moves. |
+| [TinyCreate](https://modrinth.com/mod/tiny-create) | `1.3.1` | The version the AUD-01 method-table evidence was reproduced on. |
+| [Tiny Redstone](https://modrinth.com/mod/tiny-redstone) | `6.1.6` | TinyCreate's panel framework; TinyCreate needs it at runtime. |
+
+Sable is not a build or dependency declaration of this project either — it publishes no artifact
+this project can compile against, which is why `SableHelper` reflects (see *Reflection policy* in
+`AGENTS.md`). This section is only about running it locally.
+
 ## Not cloned
 
 | Thing | Why not | Where to get it |

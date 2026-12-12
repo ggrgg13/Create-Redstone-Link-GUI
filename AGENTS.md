@@ -128,10 +128,12 @@ Traps, all of which cost time to rediscover:
 - **A negative test proves nothing until you have seen it fail.** For permission and validation
   tests specifically, remove the check once and confirm the test goes red before believing it.
 - **Audit gametests no-op when their optional mod is absent**, so CI stays green. To reproduce one
-  locally, drop the jar into `run/mods` (gitignored) — that directory is the gametest game dir.
-  Example: `TinyCreateAuditGameTests` needs TinyCreate 1.3.1 + Tiny Redstone 6.1.6 from Modrinth,
-  and asserts that `TinyRedstoneLink`'s method table still throws server-side. A *failing* audit
-  test is the signal that the rule it guards has died.
+  locally, run `pwsh ./scripts/fetch-test-mods.ps1` (or the `.sh`), which downloads the pinned jars
+  into `run/mods` (gitignored) — that directory is the gametest game dir. Do not fetch "latest":
+  Sable 2.x requires NeoForge `[21.1.228,)` and will not load against the pin, so the script pins
+  1.2.2. `TinyCreateAuditGameTests` asserts that `TinyRedstoneLink`'s method table still throws
+  server-side; `SableAuditGameTests` asserts the companion API and the Euclidean no-op. A *failing*
+  audit test is the signal that the rule it guards has died.
 - **Gametests run on the server thread**, so a handler's `context.enqueueWork(...)` can be run
   inline by a fake `IPayloadContext`; see `FakePayloadContext`.
 - Payload codecs are transport and accept any int. Validation lives in `handleServer`, so test it
@@ -324,9 +326,21 @@ Traps:
 Sable is not installed in `run/mods` by default, so **no automated tier exercises the cross-space
 case**. `SableAuditGameTests` covers what it can without a sublevel: the reflected API still
 matches what `SableHelper` looks up, and two ordinary world points still measure Euclidean (the
-no-op-projection claim this rule rests on). Both no-op without the companion, so CI stays green and
-TestProcedure M1–M4 remain the only proof that a link on a ship is reachable at all. Install Sable
-+ sable-companion for a full-mods pass.
+no-op-projection claim this rule rests on). Both no-op without the companion, so CI stays green.
+
+**Verified with Sable installed** (`pwsh ./scripts/fetch-test-mods.ps1`, version 1.2.2): the audit
+logged `companion API: INSTANCE=true method=true
+(INSTANCE=dev.ryanhcode.sable.ActiveSableCompanion)` and all 49 gametests passed, so the
+`volatile`-published path now measures through the real projection in ordinary world play instead
+of being reasoned about.
+
+**Sable 2.x will not load here.** It declares `neoforge [21.1.228,)` and the pin is 21.1.219 — FML
+refuses it at load time (`Missing or unsupported mandatory dependencies`), the same failure shape as
+Create's own floor. Do not "just get the latest": the script pins 1.2.2, which accepts 21.1.219 and
+bundles the same sable-companion 1.6.0.
+
+TestProcedure M1–M4 remain the only proof that a link on a ship is reachable at all — constructing
+a sublevel needs Sable's own construction path and a physics tick, which a gametest does not have.
 
 ## Reflection policy
 
