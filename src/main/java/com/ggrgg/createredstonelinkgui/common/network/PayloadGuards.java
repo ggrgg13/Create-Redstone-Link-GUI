@@ -1,10 +1,13 @@
 package com.ggrgg.createredstonelinkgui.common.network;
 
+import com.ggrgg.createredstonelinkgui.common.SableHelper;
+
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.common.util.BlockSnapshot;
 import net.neoforged.neoforge.event.EventHooks;
@@ -56,9 +59,19 @@ public final class PayloadGuards {
      * @return true if {@code player} is close enough to act on {@code pos}. Kept as a named
      *         constant-bearing method rather than an inline literal so every handler rejects at
      *         exactly the same distance.
+     *
+     * <p>Goes through {@link SableHelper} because the player and the link can be in different
+     * coordinate spaces — a player standing in the world reaching a link on a ship, or two
+     * adjacent ships — where a plain {@code distanceToSqr} measures the ~20.5M-block plot gap
+     * instead of the arm's length between them, and fails closed.
+     *
+     * <p>The reference point is the block <em>corner</em> ({@code Vec3.atLowerCornerOf}), exactly
+     * as {@code Entity#distanceToSqr(BlockPos)} measured it, and the comparison stays inclusive.
+     * Centre coordinates would shift the threshold by up to ~0.87 blocks.
      */
     public static boolean withinReach(Player player, BlockPos pos) {
-        return player.distanceToSqr(pos.getX(), pos.getY(), pos.getZ()) <= MAX_INTERACT_DISTANCE_SQR;
+        return SableHelper.distanceSquared(player.level(), player.position(), Vec3.atLowerCornerOf(pos))
+            <= MAX_INTERACT_DISTANCE_SQR;
     }
 
     /**

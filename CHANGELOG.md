@@ -13,6 +13,7 @@
 - The link GUI now closes when you walk away from the block, instead of staying clickable from anywhere
 - The preset panel no longer hangs off the left edge of a narrow window at GUI scale 1
 - Fix the S/R toggle showing a mode the server refused (spectators and adventure-mode players)
+- Links on a Create: Aeronautics ship, and on another ship next to you, can now be reached and opened — the reach, move and menu checks measure in logical space instead of the ship's plot offset
 - Rate-limit preset slot updates so a client in a loop can't keep the server busy
 - The Vector Thruster frequency screen has a Chinese title instead of a raw translation key
 - Raise the required NeoForge version to 21.1.219 (Create 6.0.10-280 requires it)

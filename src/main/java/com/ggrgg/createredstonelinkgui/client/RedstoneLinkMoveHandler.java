@@ -149,7 +149,7 @@ public class RedstoneLinkMoveHandler {
         }
 
         // Check: player proximity to source (uses same range as server)
-        if (mc.player.distanceToSqr(sourcePos.getX(), sourcePos.getY(), sourcePos.getZ()) > effectiveRange * effectiveRange) {
+        if (SableHelper.distanceSquared(mc.level, mc.player.position(), Vec3.atLowerCornerOf(sourcePos)) > effectiveRange * effectiveRange) {
             invalidReason = "move_fail_range";
             showRedOutline(pos, attachFace);
             return;

@@ -1,5 +1,6 @@
 package com.ggrgg.createredstonelinkgui.common.menu;
 
+import com.ggrgg.createredstonelinkgui.common.SableHelper;
 import com.ggrgg.createredstonelinkgui.common.network.PresetSlotUpdatePayload;
 import com.ggrgg.createredstonelinkgui.common.preset.FrequencyPresetData;
 
@@ -11,6 +12,7 @@ import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.phys.Vec3;
 
 /**
  * Abstract base class for both RedstoneLinkMenu and VoidLinkMenu.
@@ -246,7 +248,11 @@ public abstract class AbstractLinkMenu extends AbstractContainerMenu {
         //
         // Void links are anchored to a block position too (the claimed void link), so the same
         // rule applies; there is no "no position" case to special-case.
-        return player.distanceToSqr(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5) <= 64.0;
+        //
+        // Centre reference point and inclusive comparison, exactly as before; only the measurement
+        // changes. A menu whose block is on a ship would otherwise be ~20.5M blocks away in plot
+        // coordinates and close on the first tick.
+        return SableHelper.distanceSquared(player.level(), player.position(), Vec3.atCenterOf(pos)) <= 64.0;
     }
 
     @Override

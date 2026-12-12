@@ -312,14 +312,21 @@ Traps:
   *corner* and `Vec3i#closerThan` is a strict `<`; converting to block centres silently shifts
   every threshold by up to ~0.87 blocks.
 - **Absent Sable, fall back to Euclidean** — correct for same-space play. Installed but API
-  changed → one `WARN` (POL-01), never silence.
+  changed → one `WARN` (POL-01), never silence. `SableHelper` publishes the resolved instance
+  through a `volatile` field written **last**, so the fast path after resolution takes no lock
+  while still seeing the method reference — `withinReach` runs per payload and `stillValid` runs
+  every tick.
 - **sable-companion's own fallback has a bug worth knowing**:
   `DefaultSableCompanion#distanceSquaredWithSubLevels(Position, Position)` computes
   `b.y() - b.y()` = 0, so if `SableCompanion.INSTANCE` ever resolves to that class, Y distance is
   ignored. We only use `INSTANCE`, which a real install points at `ActiveSableCompanion`.
 
-Sable is not installed in `run/mods` by default, so **no automated tier exercises any of this**.
-Install Sable + sable-companion for a full-mods pass; the audit gametest no-ops without them.
+Sable is not installed in `run/mods` by default, so **no automated tier exercises the cross-space
+case**. `SableAuditGameTests` covers what it can without a sublevel: the reflected API still
+matches what `SableHelper` looks up, and two ordinary world points still measure Euclidean (the
+no-op-projection claim this rule rests on). Both no-op without the companion, so CI stays green and
+TestProcedure M1–M4 remain the only proof that a link on a ship is reachable at all. Install Sable
++ sable-companion for a full-mods pass.
 
 ## Reflection policy
 

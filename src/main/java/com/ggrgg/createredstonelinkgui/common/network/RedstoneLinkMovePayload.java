@@ -98,7 +98,10 @@ public record RedstoneLinkMovePayload(BlockPos sourcePos, BlockPos targetPos, Di
                     if (!gaugePos.pos().closerThan(targetPos, 24)) return;
             }
 
-            if (player.distanceToSqr(sourcePos.getX(), sourcePos.getY(), sourcePos.getZ()) > maxRange * maxRange) return;
+            // Corner reference point and strict >, as before: same threshold arithmetic, but
+            // sublevel-aware, so a link on a ship is measured in logical space instead of by its
+            // ~20.5M-block plot offset.
+            if (SableHelper.distanceSquared(level, player.position(), Vec3.atLowerCornerOf(sourcePos)) > maxRange * maxRange) return;
             if (SableHelper.distanceSquared(level, Vec3.atCenterOf(sourcePos), Vec3.atCenterOf(targetPos)) > maxRange * maxRange) return;
 
             BlockState sourceState = sourceBE.getBlockState();

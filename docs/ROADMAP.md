@@ -14,9 +14,9 @@ tracker** — tick items as they land, per the rules in [`README.md`](README.md)
 | 0.5 | Audit inherited assumptions | 5 | 5 | **Done** |
 | 1 | Robustness & observability | 5 | 5 | **Done** |
 | 2 | Consolidation & cleanup | 7 | 7 | **Done** |
-| 3 | Test coverage | 7 | 5 | **In progress — TST-06/07 planned** |
+| 3 | Test coverage | 7 | 6 | **In progress — TST-07 planned** |
 | 4 | Release & ecosystem | 5 | 5 | **Done** |
-| — | **Total** | **34** | **32** | |
+| — | **Total** | **34** | **33** | |
 
 Effort: **S** ≤ 1 h · **M** ≈ half day · **L** ≥ 1 day.
 
@@ -1011,7 +1011,7 @@ PayloadGuards method`. The failure names the file and the rule, as intended.
 
 ### TST-06 · Make every cross-space distance check Sable-aware — **M**
 
-- [ ] **Status** — todo
+- [x] **Status** — done (1.21.1-1.9.3)
 
 **Problem.** AGENTS.md *Sublevels (Sable)* documents that sublevel contents live ~20.5M blocks
 out in the parent `ServerLevel`, so a vanilla `player.distanceToSqr(linkPos)` fails closed for
@@ -1037,6 +1037,37 @@ Create's own `FactoryPanelBehaviour` is unpatched by Sable too).
 **Acceptance.** All four sites route through `SableHelper`; `./gradlew test` and
 `runGameTestServer` pass with Sable absent (fallback) and with it installed (audit executes);
 manual TestProcedure M1–M4 pass on a dev client with Sable + sable-companion installed.
+
+**Delivered.** All four sites now call `SableHelper.distanceSquared`:
+
+| Site | Reference point | Comparison kept |
+|---|---|---|
+| `PayloadGuards#withinReach` | `Vec3.atLowerCornerOf(pos)` (corner) | `<= 64.0` |
+| `RedstoneLinkMovePayload#handleServer` | corner | `> maxRange²` |
+| `RedstoneLinkMoveHandler` (client preview) | corner | `> effectiveRange²` |
+| `AbstractLinkMenu#stillValid` | `Vec3.atCenterOf(pos)` (centre) | `<= 64.0` |
+
+Each `player.distanceToSqr(x, y, z)` was replaced by the same arithmetic from
+`player.position()`, so the threshold is byte-for-byte the same in same-space play; only the
+coordinate space changed. The two gauge↔target checks were left vanilla, as planned.
+
+`SableHelper` now publishes through `volatile` fields written in dependency order
+(`distanceSqMethod`, then `instance` last, then `checked`), so the resolved fast path takes no
+lock — which matters because `withinReach` runs per payload and `stillValid` every tick. A
+non-null `instance` therefore implies the method reference is visible; a genuinely absent or
+broken companion is answered by `checked && instance == null` without locking either.
+
+`SableAuditGameTests` adds two gametests (49 total): one asserts the reflected API still matches
+what `SableHelper` looks up and that a companion is actually usable, the other asserts two ordinary
+world points still measure Euclidean. Both no-op without the companion, so CI is unaffected.
+
+**Falsification.** `distanceSquared`'s fallback was changed to return `distanceToSqr(b) + 1.0`;
+`ordinaryworldpositionsmeasureeuclidean` went red with "distance from a point to itself is not zero
+under SableHelper". Restored and re-run green.
+
+**Still manual.** `SableAuditGameTests` cannot build a sublevel — that needs Sable's construction
+path and a physics tick — so M1–M4 remain the only evidence that a link on a ship is actually
+reachable.
 
 ---
 
