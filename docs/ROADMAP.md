@@ -119,6 +119,44 @@ limitation is stated in `README.md` and gated behind `MOVE_RANGE = 0`-style disa
 → The second branch, both halves: documented in `README.md`, gated in code, and asserted by
 `moveIsRefusedWhenDisabledByConfig`.
 
+### SEC-02 · update, 1.21.1-1.9.3 — the first branch is now implemented, and the rejection above was wrong
+
+The maintainer asked whether claim mods actually protect links, and preferred fixing the bypass to
+keeping the config escape hatch. Re-examining the rejection above:
+
+- **"Firing a break event without breaking anything would drive listeners that expect a real
+  removal — drops, stats, adjacent-block updates."** This misattributes the side effects. Drops,
+  statistics and neighbour updates are driven by `Level#destroyBlock` /
+  `ServerPlayerGameMode`, <em>not</em> by `BlockEvent.BreakEvent`. A `BreakEvent` listener can
+  only veto; that is the whole point of the event.
+- **The pattern is Create's own.** `IWrenchable` (line ~56) and `FactoryPanelBlock` (line ~182)
+  both construct `BlockEvent.BreakEvent` and post it purely as a "may this player modify this
+  block" probe before wrenching or removing a panel. Protection mods already handle a
+  `BreakEvent` that is not followed by a removal, because Create has been sending them for years.
+- **`Level#mayInteract` was never going to help.** `ServerLevel#mayInteract` is spawn protection
+  and the world border only; it consults no protection mod. So `canEdit` was necessary but never
+  sufficient, and the old `PayloadGuards` javadoc implying otherwise was wrong.
+
+**Implemented.** `PayloadGuards#canModifyBlock` posts `BlockEvent.BreakEvent` for anything that
+edits a block's contents; `#canPlaceBlock` delegates to `EventHooks#onBlockPlace` so the
+placement event is built exactly as vanilla builds it. Every block-touching handler now uses them,
+and the move checks both endpoints. The menu refuses to open where the edit is vetoed, which is the
+behaviour the maintainer asked for.
+
+**Not** `PlayerInteractEvent.RightClickBlock`: Create's own interact handlers act on that event
+(`WrenchEventHandler` rotates blocks, `ClipboardValueSettingsHandler` copies settings), so posting
+it speculatively performs the interaction instead of asking about it. Break/place events are safe
+because their listeners only veto.
+
+`moveRange = 0` is kept as a blunt server-wide opt-out, now a belt rather than the only trousers.
+
+**Verified.** `LinkProtectionGameTests` installs a listener that cancels the event the way a claim
+mod does, and asserts both the guard and the move payload refuse. The negative tests were
+falsified: reverting the wiring to `canEdit` makes exactly the two veto tests fail while the
+positive control still passes. The first attempt at these tests was vacuous — `RedstoneLinkBlock
+#canSurvive` needs a non-replaceable neighbour opposite FACING, so a floating target made every
+move fail for an unrelated reason; the control test is what exposed it.
+
 ---
 
 ### BUG-01 · Sync presets from server to client — **M**
@@ -855,239 +893,6 @@ end to end — see TST-04 and SEC-02.
 **Problem.** The manual procedure lives at repo root and is not tied to roadmap items.
 
 **Change.** Move it under `docs/TEST-PROCEDURE.md`, and annotate each section with the roadmap
-IDs it verifies so a phase can be signed off by walking its sections.
-
-**Acceptance.** Every Phase 0–2 item references at least one procedure section.
-
-**Delivered.** Moved to `docs/TEST-PROCEDURE.md`, and it now opens with a **Roadmap coverage**
-table mapping every Phase 0–2 item (plus the Phase 3/4 rows that have manual steps) to the
-section that verifies it, marking which rows are already automated. All links in `AGENTS.md`
-and `docs/README.md` were updated in the same commit.
-
-The table is the honest version of "tied to roadmap IDs": each row states whether the section is
-a manual check today or a specification already asserted by `./gradlew test` /
-`./gradlew runGameTestServer`, so nobody re-walks B/C/D/L by hand believing they are unverified.
-
----
-
-### TST-04 · Scripted dev-client harness for the GUI tier — **L**
-
-- [x] **Status** — won't fix: needs an interactive GPU client and a committed harness world, neither of which exists here; the testable half was extracted instead
-
-**Problem.** TST-01 and TST-02 cover everything that can be asserted without a client, but
-`TestProcedure.md` sections A, E, F, G, I and J still need one: screen layout, widget hit-testing,
-the symbol picker, the S/R toggle, the claim button, and JEI/EMI drag. Those are exactly the
-regressions a GUI-heavy mod keeps reintroducing, and today nothing catches them between releases.
-
-**Change.** Add a dev-only client harness (not shipped) that boots
-`runClient --quickPlaySingleplayer <test-world>`, drives the real screens from a client-tick hook
-— `Minecraft#setScreen`, `Screen#mouseClicked(double,double,int)`, `Screen#keyPressed` — asserts on
-screen and menu state, calls `Screenshot.grab(...)` per step, and exits with a non-zero code on
-failure.
-
-Two details that matter:
-
-- Post `InputEvent.MouseButton.Pre` on `NeoForge.EVENT_BUS` for the click-forwarding cases, so the
-  handler chain is exercised — driving `Screen#mouseClicked` directly skips it.
-- Pin the window size (`--width`/`--height`) so layout assertions are deterministic.
-
-Not a CI gate: hosted runners have no GPU. Treat it as a local pre-release gate plus a
-screenshot archive to review instead of walking the procedure by hand.
-
-**Acceptance.** Sections A, E, F and I run unattended, produce screenshots, and fail the process
-on assertion failure.
-
-**Outcome: won't fix as specified.** The acceptance requires a real client — a GPU-backed window,
-a committed harness world for `--quickPlaySingleplayer`, and a screenshot archive. None of that
-exists here, and the item is explicitly not a CI gate, so there is no environment in which it could
-be verified. Writing a harness I cannot run would be worse than not having one: unverified test
-infrastructure is trusted test infrastructure.
-
-**What was done instead, which covers the part that actually breaks.** The reason a GUI-heavy mod
-keeps regressing is not that pixels move; it is that clicking arithmetic is wrong. That arithmetic
-does not need a window. It is now `common.gui.LinkScreenGeometry` — frequency-slot hit-testing,
-the S/R toggle's clickable region, and the preset panel's clamp — with 10 unit tests asserting
-both sides of every boundary. `AbstractLinkConfigScreen` and `RedstoneLinkToggleWidget` delegate
-to it instead of restating the numbers, so the tested code is the shipped code.
-
-The suite was confirmed to bite: flipping the half-open rect convention to inclusive makes three
-of its tests fail.
-
-**What remains manual** is only what genuinely needs eyes: does the screen render at all, does the
-symbol picker open, does JEI drag land. Those stay in `TEST-PROCEDURE.md` with the coverage table
-marking every row as automated or manual, so nobody re-walks a row that is already asserted.
-
-**Reopen if** someone stands up a display-capable environment and a harness world; the design in
-*Change* above still stands and `LinkScreenGeometry` is what it would assert against first.
-
----
-
-### REL-01 · Bump and pin the NeoForge line — **S**
-
-- [x] **Status** — done (1.21.1-1.9.2)
-
-**Problem.** `neo_version = 21.1.1` is the first 1.21.1 build; the line is at 21.1.249.
-
-**Change.** Raise to a current 21.1.x release, re-run the build and the procedure, and keep the
-toml dependency range as `[${neo_version},)`.
-
-**Delivered.** `neo_version = 21.1.219`. Not the newest 21.1.x (268): 219 is what Create
-6.0.10-280 itself was built against and it is Create's own declared floor, so the pinned
-Flywheel 1.0.6 / Ponder 1.0.82 stay in their tested window. Raising further is a separate,
-unmotivated risk. See the Decision log — this was a blocker, not housekeeping: **no dev run
-could load Create before this change.**
-
-**Acceptance.** Builds and runs with no deprecation warnings introduced.
-
----
-
-### REL-02 · Make JEI testable in dev — **S**
-
-- [x] **Status** — done (1.21.1-1.9.2)
-
-**Problem.** JEI is `compileOnly` with no `localRuntime`, while EMI gets `runtimeOnly`. The JEI
-plugin cannot be exercised in a dev client — plausibly why the JEI and EMI code was written twice.
-
-**Change.** Add `localRuntime "mezz.jei:jei-${minecraft_version}-neoforge:${jei_version}"`.
-
-**Acceptance.** `runClient` loads JEI and the ghost-ingredient handler can be tested.
-
-**Delivered.** `localRuntime "mezz.jei:jei-${minecraft_version}-neoforge:${jei_version}"`, so the
-full JEI artifact is present in a dev runtime while staying out of the published dependency list.
-Verified on the dependency graph: `runtimeClasspath` now resolves
-`mezz.jei:jei-1.21.1-neoforge:19.21.0.247`. The in-game half — JEI actually loading and the
-ghost-ingredient handler working — is `TestProcedure` J1/J2 and needs a client.
-
----
-
-### REL-03 · Fix the changelog — **S**
-
-- [x] **Status** — done (1.21.1-1.9.2)
-
-**Problem.** Two `1.21.1-1.9.1` headings and no `1.21.1-1.9.2` entry, while the build ships 1.9.2.
-
-**Change.** Correct the duplicate heading, add the missing 1.9.2 entry, and from now on add the
-entry in the same commit as the version bump.
-
-**Delivered.** The two `1.21.1-1.9.1` blocks are merged into one, and a `1.21.1-1.9.2` entry was added from the commit subjects that shipped it (CPS compat finished, symbol fixes for CPS and TinyCreate, preset menu area fix). The unreleased work sits above it under `# Unreleased` rather than being attributed to a version that has already been published.`r
-`r
-**Acceptance.** Headings are unique and ordered; the newest released heading matches `mod_version`. → Satisfied, with `# Unreleased` above it by design.
-
----
-
-### REL-04 · Ship a texture variant instead of painting over the Move icon — **S**
-
-- [x] **Status** — done (1.21.1-1.9.2)
-
-**Problem.** `TinyRedstoneLinkConfigScreen#renderBg` fills a rectangle over the Move glyph baked
-into the shared overlay texture.
-
-**Change.** Add a `redstone_link_no_move.png` variant and use it for the Tiny screen.
-
-**Acceptance.** No `graphics.fill` covering UI artwork remains.
-
-**Delivered.** `textures/redstone_link_no_move.png`, generated from `redstone_link.png` by painting
-the Move glyph out with the surrounding background colour (198,198,198 — the same `#C6C6C6` the
-old fill used). The glyph occupied exactly the 18x18 rect the fill covered, so the variant is
-pixel-identical to what the fill produced; verified by diffing the two images: 0 pixels changed
-outside that rect, and the rect is uniform in the variant. 3.7 KB → 1.2 KB as a bonus, because
-flat regions compress.
-
-`TinyRedstoneLinkConfigScreen` points at the variant and its `renderBg` override is gone. The
-remaining `graphics.fill` calls all *draw* something (the toggle widget's track and knob, a hover
-highlight) rather than covering artwork.
-
-**Acceptance.** → Satisfied.
-
----
-
-### REL-05 · Final polish pass — **S**
-
-- [x] **Status** — done (1.21.1-1.9.2)
-
-- Clamp the preset panel X so it never leaves the screen at narrow widths / GUI scale 1.
-- Make `AbstractLinkMenu#stillValid` distance-based instead of `return true`.
-- Remove the leftover template logging ("HELLO FROM CLIENT SETUP" + player name) from
-  `CreateRedstoneLinkGUIClient`.
-- Drop the pointless `setChanged()` / `sendBlockUpdated` from the open-menu path.
-- Add `container.createredstonelinkgui.vector_thruster_link_menu` to `zh_cn`.
-- Replace the four hardcoded `"createredstonelinkgui"` strings in `DeferredRegister.create`
-  with `CreateRedstoneLinkGUI.MODID`.
-- Add a simple per-connection rate limit on `PresetSlotUpdatePayload`.
-
-**Acceptance.** Grep for the removed strings returns nothing; build clean.
-
-**Delivered.** All seven items, each verified by grep or by a test:
-
-- Preset panel X is clamped into the window (overlaps the GUI if it must — an overlapping panel is
-  usable, an off-screen one is not).
-- `stillValid` is distance-based (8 blocks from the block's centre, vanilla's rule).
-- The MDK template logging is gone.
-- The `setChanged` / `sendBlockUpdated` pair is gone from the open-menu path (3 sites). Opening a
-  menu mutates nothing, and `sendBlockUpdated` with identical old and new state is a no-op.
-- `zh_cn` has the Vector Thruster menu title.
-- The four `DeferredRegister.create` calls use `CreateRedstoneLinkGUI.MODID`.
-- `PresetSlotUpdatePayload` is rate limited per player by `PacketThrottle`, with five gametests.
-
-**Two things worth recording about the rate limit.** The first design was a minimum interval
-between packets; the existing preset-slot tests failed immediately, because one legitimate action
-can emit two packets in the same tick (a paste writes both slots). It is a per-second allowance of
-8 now, which passes legitimate bursts and still bounds a flood. And the limit's tests were
-confirmed to bite: disabling the check makes four of the five fail.
-
-**Acceptance.** → Greps return zero (two of them only after rewording my own explanatory comments,
-which had reproduced the removed strings); `build` and `runGameTestServer` clean at 41 tests.
-
----
-
-## Decision log
-
-| ID | Decision | Rationale |
-|---|---|---|
-| — | Reflection retained for optional mods only | Create Utilities, CPS, TinyCreate and Sable cannot be compile dependencies; Create itself is `required` and must use its public API. |
-| — | `LinkBehaviour` field fallback removed rather than repaired | Silently wrong frequency > hard failure. See REF-02. |
-| — | Phase 0 ordered before all refactoring | The security and preset-sync defects affect real users; cleanup does not. |
-| — | Inherited rules treated as hypotheses, not law | The mod predates the author's modding experience and current tooling; Phase 0.5 exists to re-derive the `AGENTS.md` invariants from evidence. A rule that fails audit is deleted, not preserved. |
-| — | Phase 0 and Phase 0.5 run in parallel | Phase 0 items are independent of the audits, but an audit result can rescope Phase 1+, so audits must not wait behind cleanup. |
-| — | `neo_version` raised 21.1.1 → 21.1.219 (REL-01), and pulled **out** of Phase 4 | The old pin made Create refuse to load (`create requires neoforge 21.1.219 or above`), so `runClient`, `runServer`, `runGameTestServer` and `test` were all dead — the dev environment had never run. Tests cannot exist on a broken runtime, so the bump had to happen before TST-01/TST-02 rather than at release time. |
-| — | Gametests live in `src/test`, bound to the mod via an extra source set | Keeps them out of the shipped jar while still letting FML's `@GameTestHolder` scanner find them. The alternative — `src/main` plus a `jar` exclude — puts test code on the compile path of the product. |
-| — | Gametests build their own `ServerPlayer` instead of `makeMockServerPlayerInLevel()` | That helper registers the player through `PlayerList#placeNewPlayer`, which fires `PlayerLoggedInEvent`; Create's `GlobalRailwayManager#playerLogin` then sends `create:sync_edge_group` to the non-existent client and throws, killing the server before any test body runs. Also the reason the helper is deprecated-for-removal. |
-| — | `TestProcedure` B8 (`CLONE` is ignored) was false; fixed rather than documented | Vanilla `AbstractContainerMenu#clicked` handles `CLONE` **without** consulting `mayPickup`, so creative middle-click copied the ghost frequency item onto the cursor at full stack size — a phantom item from a display-only slot. `AbstractLinkMenu` now rejects `CLONE` for ghost slots only; player-inventory slots keep vanilla behaviour. |
-| — | `PresetSlotUpdatePayload`'s `slotIndex` was unvalidated; `setStack` folded anything non-zero into slot 1 | `slotIndex = 2` from a client overwrote the preset's "Last" frequency. Now rejected. Same class of defect as the `CLONE` one: an untrusted value reaching a ghost slot. |
-| — | A scripted client harness (TST-04) was later closed as won't fix — see the TST-04 row below | This row originally deferred it because three of the four "needs a real client" tiers turned out to be server-side and became gametests. The remaining harness needs a GPU client and a harness world, so it became won't-fix with the click arithmetic extracted into unit tests instead. |
-| — | One shared `PayloadGuards` rather than per-handler checks | Eight copies of `distanceToSqr(...) > 64.0` had already drifted into slightly different shapes, and a permission rule that lives in eight places will diverge again. The reach literal became `MAX_INTERACT_DISTANCE_SQR` with identical arithmetic, so no behaviour changed. |
-| — | The move payload checks **both** source and target | A move removes one block and places another. Guarding only the source would let a player delete a link from a protected region or plant one inside it. |
-| — | `PresetSlotUpdatePayload` gated by `notSpectator` only | It writes nothing but the sender's own attachment, so reach and world permissions are meaningless — but a spectator still must not mutate server-side player data. |
-| — | Negative tests are checked by falsification, not just by passing | Every permission gametest is paired with a positive control, and the guard was deliberately removed once to confirm the two frequency tests then fail. A passing negative test proves nothing on its own. |
-| — | BUG-02 reclassified from "throws" to "latent" | Create's redstone link extends `WrenchableDirectionalBlock`, which adds `FACING`, so the gauge path cannot currently produce the bad state. The fix landed anyway — it is three lines and makes the failure unrepresentable for optional-mod blocks — but the review's claim that the path *would* throw was not proven and is corrected rather than inherited. |
-| — | One `sameFace` predicate shared by server and client | The same-surface rule was written twice, and the client copy decides which highlight colour the player sees. Two copies would let the preview promise a move the server then rejects. |
-| — | `removed()` made the sole owner of the SymbolPicker reopen packet | The pick path called the same callback as the dismissal path, so one pick could send two open-menu packets. Closing via `setScreen(null)` routes both cases through `removed()` exactly once. |
-| — | Preset sync body is `serializeNBT`, not `toTagList` | `toTagList` produces the clipboard shape (`First`/`Last` per row), which would need re-converting on the client. `serializeNBT` is the attachment's own form and is already round-trip-tested. The plan named `toTagList`; this is a deliberate substitution. |
-| — | `PresetSyncPayload.send` is guarded on `hasChannel` | NeoForge throws when a custom payload is sent to a connection that never negotiated it. Guards are the documented way to ship an optional server→client payload, so a client without the channel loses sync rather than crashing the server. |
-| — | Preset sync split into `create` / `applyTo` / `send` | Only `send` needs a live connection. Splitting lets a gametest drive the whole data path — mutate, build, encode/decode, apply — which is otherwise untestable without a client. |
-| — | SEC-02 solved with a config flag, not `BlockEvent.BreakEvent` | Firing a break event without breaking anything drives listeners that expect a real removal (drops, stats, neighbour updates), and the placement half would need `EntityPlaceEvent` to match. `moveRange = 0` disables relocating outright — enforced server-side and client-side — which is a working opt-out rather than a half-working veto hook. |
-| — | AUD-01: rule kept despite being server-only | The evidence shows client-side method-table access would be safe. The rule stays absolute because the `linkProvider` field read works on both sides — a dist branch would add a code path and gain nothing. Keeping the stricter rule is the cheaper correct answer, and it is now backed by a log line rather than folklore. |
-| — | Optional-mod audits run as gametests that no-op when the mod is absent | Lets the audit live in the repo as a standing regression check while CI (which installs no optional mods) stays green. Drop the jars into `run/mods` to reproduce. |
-| — | `VoidLinkHelper#canInteract` fails closed, not open | It returned `true` when the reflection probe failed, so a Create Utilities rename would have silently let anyone claim another player's void link. A broken API must not become a permission hole: deny and log instead. |
-| — | Create's public API used directly instead of reflection (REF-01/02/03) | Create is a compile dependency, so reflecting on it only removed compiler safety. The field fallback was worse than useless: writing `frequencyFirst` skips `removeFromNetwork`/`addToNetwork`, leaving the link keyed to its old frequency until chunk reload. Deleted rather than repaired. |
-| — | The S/R optimistic write is gated on the client-side permission check (AUD-03) | SEC-01 introduced a silent-denial path: a refused toggle sends no reply, so an unconditional optimistic flip latched a state the server never had. The packet is still always sent — only the server decides — but the local flip waits for `canEdit`, which fails safe in both directions. |
-| — | Every optional-mod probe is `synchronized` (AUD-02) | Probes are reached from enqueued payload tasks on more than one thread. An unsynchronised `boolean checked` can publish a half-initialised set of statics, so one thread may conclude "API missing" while another is still resolving it. |
-| — | Preset slot updates rate limited to 8 per second per player (REL-05) | Each accepted update writes an attachment and echoes the whole preset set back, so a client in a loop costs real server work. The first design was a fixed minimum interval and the existing preset-slot tests failed immediately: one legitimate paste emits two packets in the same tick. A burst allowance passes real use and still bounds a flood. |
-| — | A scripted client harness (TST-04) was not built; the click arithmetic was extracted and unit-tested instead | Its acceptance needs a GPU client and a committed harness world, and it is explicitly not a CI gate — it could be written here but never verified, and unverified test infrastructure is trusted test infrastructure. The failure mode a GUI mod actually has is wrong hit-testing arithmetic, which needs no window: `common.gui.LinkScreenGeometry` owns it, both screens delegate to it, and 10 unit tests assert every boundary from both sides. |
-| — | Manual preset sync kept despite `AttachmentType.sync` existing (AUD-05, REF-10) | Adopting the built-in means copy-on-write across every call site plus a client to verify the flush semantics — the same wall TST-04 hit. The manual sync is gametested end to end and BUG-01 is covered; trading tested code for untested code to save a few lines is the wrong direction. Recorded as accepted debt rather than silent debt. |
-| — | The Move-less overlay is a generated texture variant, not a runtime fill (REL-04) | The glyph occupied exactly the 18x18 rect the fill covered, so the variant is pixel-identical (verified: 0 pixels changed outside the rect) and 1.2 KB instead of 3.7 KB. Drawing a rectangle over UI artwork is a symptom, not a fix. |
-
-## Open questions
-
-1. Does the preset panel bug reproduce on a dev client as described, or is there a sync path
-   not obvious from static reading? Confirm before/after for BUG-01's changelog entry.
-   **Owned by AUD-05** — resolve there before BUG-01 is implemented.
-2. Should the move feature bypass protection mods by design (documented limitation) or integrate
-   with `BlockEvent.BreakEvent`? Resolve as SEC-02.
-3. Keep `PRESET_COUNT = 4`, or make the row count configurable? Decide before REF-07 so the
-   layout class is designed once.
-4. Does the `TinyRedstoneLink` method-table restriction apply on the client as well as the
-   server? If it is server-only, `TinyRedstoneCreateCompatibility` can be materially simplified.
-   Owned by AUD-01.
-5. Was `mod_version`-as-protocol-version a deliberate choice or an artifact of copying the MDK
-   template? Answer determines whether AUD-04 keeps or replaces it.
+| — | SEC-02's config flag was replaced by real protection-mod vetoes (1.21.1-1.9.3) | The original reasoning — that posting `BreakEvent` would drive drops, stats and neighbour updates — was wrong: those come from `Level#destroyBlock`, not from the event, whose listeners can only veto. Create itself posts `BreakEvent` as a permission probe (`IWrenchable`, `FactoryPanelBlock`), and `ServerLevel#mayInteract` covers only spawn protection and the world border, so `canEdit` never covered claim mods. `moveRange = 0` stays as a blunt opt-out. |
+| — | `PlayerInteractEvent.RightClickBlock` is never posted as a permission probe | Create's own handlers act on it — `WrenchEventHandler` rotates a block for a held wrench, `ClipboardValueSettingsHandler` copies settings — so a speculative post performs the interaction instead of asking about it. `BreakEvent` and `EntityPlaceEvent` are safe because listeners only veto. |
+| — | `README.md` is the maintainer's file; agents may not edit it | It is the public storefront, written in the maintainer's voice. Other files must not point at README sections either — a changelog line once said "see the README" for a section the maintainer then deleted. |

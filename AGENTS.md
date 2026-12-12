@@ -34,6 +34,22 @@ does not exist.
 Applies equally when the "me" in the sentence is a written assumption in `docs/` or in the
 Hard invariants below — see the audit note preceding them.
 
+### Do not edit `README.md`
+
+The repository root `README.md` is **the maintainer's file only**. It is the public storefront
+(Modrinth / CurseForge description) and is written in the maintainer's own voice, so an agent
+editing it silently changes what the world reads.
+
+- **Never modify `README.md`**, not even to fix a typo, update a version, or correct a link —
+  including as part of an unrelated change, and including "obvious" improvements.
+- If `README.md` needs a change, **say so in your reply** and let the maintainer make it.
+- Documentation you own lives in [`docs/`](docs/README.md) and `AGENTS.md`. Put the content
+  there instead, and do not duplicate it into the README.
+- **Never point other files at a README section.** Changelog lines, roadmap notes and code
+  comments must be self-contained, because a section named here can be deleted there without this
+  file noticing. (This already happened: a changelog line said "see the README" for a section the
+  maintainer then removed.)
+
 ### Commit at every milestone
 
 When a task is finished and you stop to report, that is a milestone: **commit the work**.
@@ -232,7 +248,9 @@ worth checking before every change under `common/` rather than after.
 
    That is the boundary: an optimistic write is fine when the server's correction is guaranteed
    to arrive. If a denial can be silent, either do not write optimistically or add a pending
-   state that expires.
+   state that expires. The toggle does the second thing in effect — the server pushes the real
+   state back when it refuses (`RedstoneLinkModeTogglePayload#resyncClientState`), so the
+   permission refusal cannot leave a stale local mode behind.
 
 4. **Preset data lives in a player attachment.** Mutate it through `FrequencyPresetData`, never
    by hand-rolling NBT files.
@@ -288,11 +306,20 @@ only acceptable for the expected "optional mod is not installed" case. Never use
 
 ## Conventions
 
-- **Every new payload handler calls `PayloadGuards`.** `withinReach` + `canEdit` for anything that
-  touches a block, `notSpectator` for handlers that only write the sender's own attachment. These
-  features perform no vanilla block interaction, so nothing — permissions, spawn protection,
-  protection mods — is checked for free. A handler without the guard is a security bug, not a
-  style issue. See ROADMAP SEC-01.
+- **Every new payload handler calls `PayloadGuards`.** `withinReach` + `canModifyBlock` for
+  anything that edits a block's contents, `canPlaceBlock` for the target of a move,
+  `notSpectator` for handlers that only write the sender's own attachment. These features perform
+  no vanilla block interaction, so nothing — permissions, spawn protection, protection mods — is
+  checked for free. A handler without the guard is a security bug, not a style issue. See ROADMAP
+  SEC-01/SEC-02.
+- **`canEdit` alone does not cover claim mods.** It reaches vanilla `Level#mayInteract`, which is
+  spawn protection and the world border only. Use `canModifyBlock` (posts `BlockEvent.BreakEvent`)
+  or `canPlaceBlock` (posts `BlockEvent.EntityPlaceEvent`), which is how a protection mod gets a
+  chance to veto. Never post `PlayerInteractEvent.RightClickBlock` as a probe — Create's own
+  handlers act on it, so it performs the interaction instead of asking about it.
+- **A refusal must not be silent where the client wrote optimistically.** The S/R toggle flips
+  locally for latency; when the server refuses, it pushes the real state back
+  (`ClientboundBlockUpdatePacket`) or the client would show a mode the server never had (AUD-03).
 - **Text:** all user-facing strings go through `Component.translatable(...)` with keys under
   `gui.createredstonelinkgui.*` / `container.createredstonelinkgui.*`, and must be added to
   **both** `en_us.json` and `zh_cn.json`.

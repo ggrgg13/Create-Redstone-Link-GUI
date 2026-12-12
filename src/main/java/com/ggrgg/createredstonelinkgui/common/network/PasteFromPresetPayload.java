@@ -48,7 +48,7 @@ public record PasteFromPresetPayload(BlockPos pos, int presetIndex, int cellInde
             BlockPos pos = payload.pos();
 
             if (!PayloadGuards.withinReach(player, pos)) return;
-            if (!PayloadGuards.canEdit(player, pos)) return;
+            if (!PayloadGuards.canModifyBlock(player, pos)) return;
 
             // Vector thruster path (sideKey non-empty)
             if (payload.sideKey != null && !payload.sideKey.isEmpty()) {

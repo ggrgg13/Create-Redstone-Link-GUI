@@ -70,8 +70,13 @@ public record RedstoneLinkMovePayload(BlockPos sourcePos, BlockPos targetPos, Di
             // A move removes a block from the source and places one at the target, so both
             // positions need permission — checking only the source would let a player delete a
             // link into (or out of) a protected region.
-            if (!PayloadGuards.canEdit(player, sourcePos)) return;
-            if (!PayloadGuards.canEdit(player, targetPos)) return;
+            //
+            // These are the mod-visible guards, not the vanilla ones: a move performs no vanilla
+            // block interaction, so claim and protection mods only learn about it if the events a
+            // real break and a real placement would fire are posted, and only if cancellation is
+            // honoured. Vanilla's Level#mayInteract does not cover them (see PayloadGuards).
+            if (!PayloadGuards.canModifyBlock(player, sourcePos)) return;
+            if (!PayloadGuards.canPlaceBlock(player, targetPos, clickedFace)) return;
 
             BlockEntity sourceBE = level.getBlockEntity(sourcePos);
             if (sourceBE == null) return;

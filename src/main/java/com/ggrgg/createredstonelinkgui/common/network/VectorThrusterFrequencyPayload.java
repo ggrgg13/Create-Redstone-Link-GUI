@@ -37,7 +37,7 @@ public record VectorThrusterFrequencyPayload(BlockPos pos, ItemStack selectedIte
             BlockPos pos = payload.pos();
 
             if (!PayloadGuards.withinReach(player, pos)) return;
-            if (!PayloadGuards.canEdit(player, pos)) return;
+            if (!PayloadGuards.canModifyBlock(player, pos)) return;
 
             if (!VectorThrusterHelper.isLoaded()) return;
 

@@ -9,7 +9,7 @@ those tests implement, and is only needed by hand to re-confirm behaviour after 
 | Roadmap item | Sections |
 |---|---|
 | SEC-01 permission gates | O1–O4 *(O1/O2 automated)* |
-| SEC-02 protection contract | O3 (manual — needs a real protected region), I5 |
+| SEC-02 protection contract | O3, O5, O6 (manual — need a real claim/protection mod), I5 |
 | BUG-01 preset sync | D6, D7 |
 | BUG-02 gauge surface guard | H4 |
 | BUG-03 symbol picker close | E7 |
@@ -225,3 +225,5 @@ The spectator and adventure-mode rows are covered automatically by
 | O2 | Set yourself to **Adventure** mode (`/gamemode adventure`) and try to set a frequency or move a link. | Nothing happens. |
 | O3 | On a server with **spawn protection** (`spawn-protection=16`), as a non-op, try to move a link inside spawn. | The move is rejected. This is the `Level#mayInteract` path, which a gametest cannot simulate. |
 | O4 | As a normal survival/creative player outside protected regions. | Everything works exactly as before — the guard must not break normal use. |
+| O5 | With a **claim/protection mod** installed (e.g. FTB Chunks or any mod that cancels `BlockEvent.BreakEvent`), stand in a claim you do not own and try to open a link GUI. | The GUI does **not** open, and the block stays untouched. The mod posts `BlockEvent.BreakEvent` as its permission probe, so a protection mod's veto is honoured. |
+| O6 | Same setup, but stand in your **own** claim. | Everything works normally — the probe must not block a permitted player. |

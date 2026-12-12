@@ -47,7 +47,7 @@ public record CopyToPresetPayload(BlockPos pos, int presetIndex, int cellIndex, 
             BlockPos pos = payload.pos();
 
             if (!PayloadGuards.withinReach(player, pos)) return;
-            if (!PayloadGuards.canEdit(player, pos)) return;
+            if (!PayloadGuards.canModifyBlock(player, pos)) return;
 
             // Vector thruster path (sideKey non-empty)
             if (payload.sideKey != null && !payload.sideKey.isEmpty()) {

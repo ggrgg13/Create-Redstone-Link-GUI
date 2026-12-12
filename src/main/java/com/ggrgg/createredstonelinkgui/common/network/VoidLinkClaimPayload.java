@@ -34,7 +34,7 @@ public record VoidLinkClaimPayload(BlockPos pos) implements CustomPacketPayload 
             BlockPos pos = payload.pos();
 
             if (!PayloadGuards.withinReach(player, pos)) return;
-            if (!PayloadGuards.canEdit(player, pos)) return;
+            if (!PayloadGuards.canModifyBlock(player, pos)) return;
 
             Object behaviour = VoidLinkHelper.getBehaviour(level, pos);
             if (behaviour == null) return;

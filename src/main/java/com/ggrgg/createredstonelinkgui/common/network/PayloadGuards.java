@@ -1,25 +1,44 @@
 package com.ggrgg.createredstonelinkgui.common.network;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.state.BlockState;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.common.util.BlockSnapshot;
+import net.neoforged.neoforge.event.EventHooks;
+import net.neoforged.neoforge.event.level.BlockEvent;
 
 /**
  * Permission gate shared by every client-&gt;server payload handler.
  *
- * <p>Because these features never perform a vanilla block interaction, none of the usual
- * server-side vetting happens for free: a spectator, an adventure-mode player, or a player
- * inside a spawn-protected region can ask this mod to rewrite a link's state, and without an
- * explicit check the request is honoured. Protection mods that hook
- * {@code BlockEvent.BreakEvent} / {@code PlayerInteractEvent} also never get a chance to veto,
- * since no such event is fired.
+ * <p>These features never perform a vanilla block interaction, so none of the usual server-side
+ * vetting happens for free: a spectator, an adventure-mode player, or a player inside a protected
+ * region can ask this mod to rewrite a link's state. Every {@code handleServer} must therefore
+ * call one of the guards here before touching anything.
  *
- * <p>Every {@code handleServer} must therefore call {@link #withinReach} and {@link #canEdit}
- * for the block it acts on, before touching anything. {@link #notSpectator} is the variant for
- * handlers that only mutate the sending player's own data.
+ * <p><b>Vanilla state is not enough on its own.</b> {@link #canEdit} only reaches
+ * {@code Level#mayInteract}, and in vanilla that is <em>spawn protection and the world border,
+ * nothing else</em> ({@code ServerLevel#mayInteract}). It knows nothing about claim or
+ * protection mods, because those are not vanilla. So {@link #canEdit} is necessary but not
+ * sufficient: a player who may not build in someone else's claim still passes it.
  *
- * <p>This is not a substitute for {@code SEC-02}: the move path still needs its own decision
- * about protection mods, because there is no vanilla event that a protection mod could cancel.
+ * <p><b>Mod-visible events are the answer.</b> Protection mods veto by cancelling events, so
+ * {@link #canModifyBlock} and {@link #canPlaceBlock} post the events that a destructive edit
+ * would fire — {@code BlockEvent.BreakEvent} and {@code BlockEvent.EntityPlaceEvent} — and let a
+ * listener refuse. This is the pattern Create itself uses to ask "may this player modify this
+ * block" before wrenching or removing a factory panel ({@code IWrenchable#onSneakWrenched},
+ * {@code FactoryPanelBlock#onBlockEntityUse}), so protection mods already handle it.
+ *
+ * <p><b>Do not post {@code PlayerInteractEvent.RightClickBlock} as a probe.</b> Create's own
+ * interact handlers <em>act</em> on that event (rotating blocks for a held wrench, copying
+ * clipboard settings), so posting it speculatively performs the interaction instead of asking
+ * about it. Break and place events are safe to post because their listeners only veto.
+ *
+ * <p>Reach is deliberately separate from permission: a move may target a position up to the
+ * configured {@code moveRange} (24 by default) away, which is beyond {@link #withinReach}, so
+ * callers keep their own distance check and these guards do not impose one.
  */
 public final class PayloadGuards {
 
@@ -43,10 +62,12 @@ public final class PayloadGuards {
     }
 
     /**
-     * @return true if {@code player} may modify the block at {@code pos}. Covers the three gaps
-     *         the handlers previously had: spectators, players whose build ability is off
-     *         (adventure mode), and regions where the level denies interaction (spawn protection,
-     *         and any mod implementing it through {@code Level#mayInteract}).
+     * Vanilla-only permission: spectators, players whose build ability is off (adventure mode),
+     * unloaded positions, and regions the level itself denies (spawn protection, world border).
+     *
+     * <p>This does <b>not</b> cover claim or protection mods — see the class documentation. Use
+     * it directly only where a mod-visible event would be wrong, such as the air position a move
+     * is targeting; otherwise prefer {@link #canModifyBlock}.
      */
     public static boolean canEdit(Player player, BlockPos pos) {
         if (player.isSpectator()) {
@@ -60,6 +81,47 @@ public final class PayloadGuards {
             return false;
         }
         return level.mayInteract(player, pos);
+    }
+
+    /**
+     * Vanilla permission <em>and</em> protection-mod permission to change the block at {@code pos}.
+     *
+     * <p>Posts {@code BlockEvent.BreakEvent} — the same event a real break fires — and treats
+     * cancellation as "no". That is what makes claim mods effective here: they never see a
+     * vanilla interaction from this mod, so this is the only chance they get to veto.
+     *
+     * <p>Fired for edits that are not literally destructive (setting a frequency, toggling a
+     * mode) as well. That is deliberate: the question being asked is "may this player modify this
+     * block", and a claim mod that forbids modification should forbid all of it, not just the
+     * removal. It is also how Create gates wrenching.
+     */
+    public static boolean canModifyBlock(Player player, BlockPos pos) {
+        if (!canEdit(player, pos)) {
+            return false;
+        }
+        Level level = player.level();
+        BlockState state = level.getBlockState(pos);
+        BlockEvent.BreakEvent probe = new BlockEvent.BreakEvent(level, pos, state, player);
+        NeoForge.EVENT_BUS.post(probe);
+        return !probe.isCanceled();
+    }
+
+    /**
+     * Vanilla permission <em>and</em> protection-mod permission to place a block at the (empty)
+     * position {@code pos}, touching the face {@code face}.
+     *
+     * <p>Delegates to {@link EventHooks#onBlockPlace} so the event is constructed exactly as
+     * vanilla constructs it for a player placement — including the snapshot semantics, where a
+     * player's {@code getPlacedBlock()} reads the live state. A move places a block, so a claim
+     * mod that forbids building in a region must be able to refuse it.
+     */
+    public static boolean canPlaceBlock(Player player, BlockPos pos, Direction face) {
+        if (!canEdit(player, pos)) {
+            return false;
+        }
+        Level level = player.level();
+        BlockSnapshot snapshot = BlockSnapshot.create(level.dimension(), level, pos);
+        return !EventHooks.onBlockPlace(player, snapshot, face);
     }
 
     /**

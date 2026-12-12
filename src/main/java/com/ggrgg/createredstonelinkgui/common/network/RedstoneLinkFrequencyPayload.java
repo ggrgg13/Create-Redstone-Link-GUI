@@ -38,7 +38,7 @@ public record RedstoneLinkFrequencyPayload(BlockPos pos, ItemStack selectedItem,
             BlockPos pos = payload.pos();
 
             if (!PayloadGuards.withinReach(player, pos)) return;
-            if (!PayloadGuards.canEdit(player, pos)) return;
+            if (!PayloadGuards.canModifyBlock(player, pos)) return;
 
             var be = level.getBlockEntity(pos);
             if (be != null) {
