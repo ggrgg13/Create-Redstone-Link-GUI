@@ -26,6 +26,8 @@ those tests implement, and is only needed by hand to re-confirm behaviour after 
 | REF-07 preset layout | C1–C8, D1–D7 *(automated)* |
 | REL-02 JEI in dev | J1, J2 |
 | Slot isolation regressions | L1–L5 *(automated)* |
+| Sable sublevels (TST-06) | M1–M4 (manual — needs Sable + sable-companion installed) |
+| Invariants no tier can automate (TST-07) | P1, P2, M5 |
 
 Automated coverage lives in `src/test/java/.../gametest` and `.../unit`; see `AGENTS.md` *Tests*.
 
@@ -203,6 +205,9 @@ Automated coverage lives in `src/test/java/.../gametest` and `.../unit`; see `AG
 |---|--------|-----------------|
 | M1 | Install SableCompanion. Relocate a link across sublevel boundaries. | Distance calculation accounts for sublevel offset. |
 | M2 | Uninstall SableCompanion. Relocate a link normally. | Falls back to standard Euclidean distance. No crash. |
+| M3 | With **Sable + sable-companion** installed, put a link on a moving ship and stand **on land** within arm's reach of it. Right-click. | The GUI opens. This is the cross-space case: the ship's block is at a plot ~20M blocks out, so a vanilla distance check refuses it. |
+| M4 | Park **two ships side by side**, put a link on one, stand on the other, and right-click the link. | The GUI opens too — two adjacent sublevels are two different plot spaces, not one shared space. |
+| M5 | With **Create: Aeronautics** installed, open and use the GUI on one of its linked receivers (`AbstractLinkedReceiverBlockEntity`). | The GUI opens and frequencies persist. These receivers register a plain Create `LinkBehaviour`, so they are supported by the generic path, not by dedicated compat — this row guards the SEC-02 guard change from having broken it. |
 
 ---
 
@@ -227,3 +232,14 @@ The spectator and adventure-mode rows are covered automatically by
 | O4 | As a normal survival/creative player outside protected regions. | Everything works exactly as before — the guard must not break normal use. |
 | O5 | With a **claim/protection mod** installed (e.g. FTB Chunks or any mod that cancels `BlockEvent.BreakEvent`), stand in a claim you do not own and try to open a link GUI. | The GUI does **not** open, and the block stays untouched. The mod posts `BlockEvent.BreakEvent` as its permission probe, so a protection mod's veto is honoured. |
 | O6 | Same setup, but stand in your **own** claim. | Everything works normally — the probe must not block a permitted player. |
+---
+
+## P — Invariants no tier can automate (TST-07)
+
+Each row verifies a rule in `AGENTS.md` that cannot be asserted from a dedicated-server
+gametest or a unit test. Keep them in sync with the *Hard invariants* list.
+
+| # | Action | Expected Result |
+|---|---|---|
+| P1 | Run a server on one build and connect a client on **a different version** of this mod. | The connection is **refused** by the NeoForge handshake. `mod_version` is the payload protocol version; a mismatch must fail hard, not half-work. |
+| P2 | Join a world, open a link, set yourself to **Spectator**, and click the S/R toggle (or have it pressed just before the mode change). | The client must **not** keep showing the flipped mode. The server refuses the edit and pushes the real state back, so the knob returns to the authoritative position. |

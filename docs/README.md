@@ -14,6 +14,7 @@ history of a decision stays readable.
 | [`REFERENCE-SOURCES.md`](REFERENCE-SOURCES.md) | Upstream source repos for every integrated mod: links, pinned commits, and the one-command setup that clones them into `_references/`. |
 | [`../AGENTS.md`](../AGENTS.md) | Repo conventions for contributors and automated agents: build commands, architecture map, invariants. |
 | [`TEST-PROCEDURE.md`](TEST-PROCEDURE.md) | Manual verification procedure, with a roadmap-to-section coverage table. |
+| [`COMPATIBILITY.md`](COMPATIBILITY.md) | Why each optional-integration bridge looks the way it does, what is verified, and what is not. Read before touching `compat/` or any `*Helper`. |
 
 ## How to use the roadmap
 

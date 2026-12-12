@@ -239,6 +239,8 @@ worth checking before every change under `common/` rather than after.
    that changes no payload. When that happens, split out a `PROTOCOL_VERSION` constant bumped only
    on wire changes — do not do it speculatively.)*
 
+   *(How it is checked: source-verified only — not automatable headlessly. TestProcedure **P1**.)*
+
 3. **Server is authoritative for frequencies and presets.** Client edits go through payloads.
    Client-side block-state writes are only acceptable as immediate visual feedback that the
    server corrects — and only where the client already knows the edit is permitted. The S/R
@@ -252,11 +254,72 @@ worth checking before every change under `common/` rather than after.
    state back when it refuses (`RedstoneLinkModeTogglePayload#resyncClientState`), so the
    permission refusal cannot leave a stale local mode behind.
 
+   *(How it is checked: server-side handlers by `LinkPermissionGameTests`; the client-side
+   optimistic path is manual — TestProcedure **P2**.)*
+
 4. **Preset data lives in a player attachment.** Mutate it through `FrequencyPresetData`, never
-   by hand-rolling NBT files.
+   by hand-rolling NBT files. *(How it is checked: `FrequencyPresetDataTest` and
+   `PresetSyncGameTests`, both in CI.)*
 
 5. **All packet handlers run inside `context.enqueueWork(...)`.** Keep that; payload handling
-   runs off-thread.
+   runs off-thread. *(How it is checked: a source-level test is planned, ROADMAP TST-05 — until it
+   exists this is enforced by review only.)*
+
+## Sublevels (Sable): distance is not vanilla
+
+*(Verified against Sable and sable-companion sources in `_references/`.)*
+
+Sable turns parts of the world into physics entities — the mechanism that lets Create: Aeronautics
+build moving ships. The implementation detail that matters here:
+
+- A sublevel's contents are **not** in a separate dimension. They are stored at a **plot** far
+  out in the parent `ServerLevel` — `SubLevelContainer.DEFAULT_ORIGIN = 10000` plots at
+  `DEFAULT_LOG_PLOT_SIZE = 7` (2048 blocks) ≈ **20.5 million blocks out**.
+- `ServerSubLevel#getLevel()` returns **the parent level** ("the parent level of this sub-level").
+- A `Pose3d` projects plot coordinates to the logical (rendered/physical) location.
+
+So a player standing in the world and a redstone link on a nearby ship **are in the same
+`Level`** but in different coordinate spaces. `player.distanceToSqr(linkPos)` then returns
+`≈ 20_000_000²` and the check fails closed: the player cannot reach a link that is visibly within
+arm's length. This is not an edge case — it is every interaction with a moving ship, and every
+interaction between two adjacent ships.
+
+**Rule: every distance check that can compare two coordinate spaces must use
+`SableHelper.distanceSquared(...)`**, which delegates to
+`SableCompanion#distanceSquaredWithSubLevels(Level, Position, Position)`. That helper projects
+each point out of its plot before measuring, and is a **no-op when neither point is in a plot**
+(`if (subLevel == null) return dest.set(pos)`), so applying it is safe for ordinary world play.
+
+Which checks can compare two spaces:
+
+| Comparison | Sable-aware? | Why |
+|---|---|---|
+| player ↔ block (`withinReach`, move range, `stillValid`) | **required** | Player in the world, link on a projected ship; or two adjacent ships |
+| block ↔ block (move source→target) | **required** | Moving a link on or off a ship |
+| gauge ↔ target (24-block rule) | **vanilla, on purpose** | A gauge cannot leave its sublevel, so panel and target always share one space — this also matches Create's own `FactoryPanelBehaviour` |
+
+**Only apply it where the operands can actually be separated.** A gauge is attached to its
+sublevel, so its 24-block rule is a same-space measurement and Create's plain
+`BlockPos#closerThan` is the correct arithmetic to copy. Wrapping it in Sable would be harmless
+but would mislead the next reader into thinking a cross-space gauge is possible.
+
+Traps:
+
+- **Pass the level the positions are expressed in** — `player.level()` for player↔block, the
+  block's level for block↔block. With Sable these are the same parent level, but never pass a
+  level from a different dimension.
+- **Preserve the comparison's exact reference point.** `withinReach` measures to the block
+  *corner* and `Vec3i#closerThan` is a strict `<`; converting to block centres silently shifts
+  every threshold by up to ~0.87 blocks.
+- **Absent Sable, fall back to Euclidean** — correct for same-space play. Installed but API
+  changed → one `WARN` (POL-01), never silence.
+- **sable-companion's own fallback has a bug worth knowing**:
+  `DefaultSableCompanion#distanceSquaredWithSubLevels(Position, Position)` computes
+  `b.y() - b.y()` = 0, so if `SableCompanion.INSTANCE` ever resolves to that class, Y distance is
+  ignored. We only use `INSTANCE`, which a real install points at `ActiveSableCompanion`.
+
+Sable is not installed in `run/mods` by default, so **no automated tier exercises any of this**.
+Install Sable + sable-companion for a full-mods pass; the audit gametest no-ops without them.
 
 ## Reflection policy
 
@@ -339,6 +402,9 @@ only acceptable for the expected "optional mod is not installed" case. Never use
   planned, claimed and ticked off.
 - [`docs/TEST-PROCEDURE.md`](docs/TEST-PROCEDURE.md) — manual verification procedure, with a
   table mapping each roadmap item to the section that verifies it.
+- [`docs/COMPATIBILITY.md`](docs/COMPATIBILITY.md) — why each optional-integration bridge looks the
+  way it does, which mods are supported by the generic `LinkBehaviour` path, and what is verified
+  versus assumed. Read before changing anything under `compat/` or any `*Helper`.
 
 **This file is itself under audit.** The rules in *Hard invariants*, *Reflection policy* and
 *Failure handling* are hypotheses pending roadmap Phase 0.5. Closing an `AUD-*` item means
@@ -355,6 +421,12 @@ When you complete roadmap work:
 5. If an item becomes obsolete, mark it `- [x] **Status** — won't fix: <reason>`. Never delete it.
 6. Commit — see *Commit at every milestone* above. The doc update is part of that commit, not
    a follow-up one.
+
+**After any bulk edit to a long doc, verify the tail.** A splice with a stale line anchor once
+truncated 236 lines of `ROADMAP.md` — the TST-04 section, the whole decision log and the open
+questions — and the dashboard kept citing items that no longer existed. Cheap guards: print the
+last few headings, and re-run the per-item status audit (count `### ID` headings and the
+`- [x]`/`- [ ]` line under each) rather than trusting the dashboard.
 
 ## Before you call it done
 
