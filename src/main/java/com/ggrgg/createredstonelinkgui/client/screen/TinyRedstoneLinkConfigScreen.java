@@ -2,16 +2,15 @@ package com.ggrgg.createredstonelinkgui.client.screen;
 
 import com.ggrgg.createredstonelinkgui.client.screen.widget.RedstoneLinkToggleWidget;
 import com.ggrgg.createredstonelinkgui.common.menu.TinyRedstoneLinkMenu;
+import com.ggrgg.createredstonelinkgui.common.network.OpenSymbolPickerPayload;
 import com.ggrgg.createredstonelinkgui.common.network.TinyLinkScreenSwapPayload;
-import com.ggrgg.createredstonelinkgui.compat.frequency.FrequencyItemHelper;
-import com.ggrgg.createredstonelinkgui.compat.frequency.SymbolPickerScreen;
 
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
+import net.neoforged.neoforge.network.PacketDistributor;
 
 /**
  * Config screen for TinyRedstoneLink cells (from TinyCreate mod).
@@ -66,39 +65,31 @@ public class TinyRedstoneLinkConfigScreen extends AbstractLinkConfigScreen<TinyR
      * fill covered, so the variant is pixel-identical to what the fill produced.
      */
 
+    /**
+     * A TinyCreate cell is not a block behaviour, so the picker request carries the cell index and
+     * transmitter flag; the base class handles the click itself.
+     */
     @Override
-    public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        // Handle middle-click on frequency slots for TinyRedstoneLink cells
-        if (button == 2) {
-            int slot = hitTestFrequencySlot(mouseX, mouseY);
-            if (slot >= 0) {
-                ItemStack current = this.menu.getSlot(slot).getItem();
-                if (FrequencyItemHelper.isFrequencySymbol(current)) {
-                    Minecraft.getInstance().setScreen(new SymbolPickerScreen(
-                        this.menu.getPos(),
-                        // onPick: update local slot and send TinyLinkFreqUpdatePayload
-                        picked -> {
-                            this.menu.getSlot(slot).set(picked);
-                            this.menu.sendUpdateToServer();
-                        },
-                        // onClose: reopen the TinyRedstoneLinkMenu via swap payload
-                        () -> {
-                            net.neoforged.neoforge.network.PacketDistributor.sendToServer(
-                                new TinyLinkScreenSwapPayload(
-                                    this.menu.getPos(),
-                                    this.menu.getCellIndex(),
-                                    this.menu.isTransmitter(),
-                                    this.menu.getSlot(0).getItem(),
-                                    this.menu.getSlot(1).getItem()));
-                        }
-                    ));
-                    return true;
-                }
-                return true; // consume click even if not a frequency symbol
-            }
+    protected OpenSymbolPickerPayload pickerRequest(int kind, int slotIndex) {
+        if (kind == OpenSymbolPickerPayload.KIND_PRESET) {
+            return super.pickerRequest(kind, slotIndex);
         }
-        // Fall through to the base class for preset panel handling
-        return super.mouseClicked(mouseX, mouseY, button);
+        return new OpenSymbolPickerPayload(this.menu.getPos(), OpenSymbolPickerPayload.KIND_TINY,
+            slotIndex, this.menu.getCellIndex(), this.menu.isTransmitter(), "");
+    }
+
+    /**
+     * Reopens the cell's menu through the swap payload, which is how this screen has always been
+     * restored — the cell lives in a panel, not at the block position.
+     */
+    @Override
+    protected void reopenAfterPicker() {
+        PacketDistributor.sendToServer(new TinyLinkScreenSwapPayload(
+            this.menu.getPos(),
+            this.menu.getCellIndex(),
+            this.menu.isTransmitter(),
+            this.menu.getSlot(0).getItem(),
+            this.menu.getSlot(1).getItem()));
     }
 
     /**

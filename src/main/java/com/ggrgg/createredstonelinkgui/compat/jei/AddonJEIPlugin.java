@@ -1,11 +1,9 @@
 package com.ggrgg.createredstonelinkgui.compat.jei;
 
 import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.Comparator;
 import java.util.List;
 
-import com.ggrgg.createredstonelinkgui.common.frequency.FrequencySymbols;
+import com.ggrgg.createredstonelinkgui.compat.frequency.FrequencyCompat;
 import com.ggrgg.createredstonelinkgui.common.preset.FrequencyPresetData;
 import com.ggrgg.createredstonelinkgui.client.screen.AbstractLinkConfigScreen;
 import com.ggrgg.createredstonelinkgui.client.screen.RedstoneLinkConfigScreen;
@@ -29,12 +27,6 @@ import net.minecraft.world.item.ItemStack;
 @JeiPlugin
 public class AddonJEIPlugin implements IModPlugin {
     private static final ResourceLocation PLUGIN_ID = ResourceLocation.fromNamespaceAndPath("createredstonelinkgui", "jei_plugin");
-
-    /**
-     * Exact ordering matching maze.frequency.init.FrequencyModItems.SYMBOL_NAMES,
-     * minus symbol_empty which is already visible via creative tab.
-     */
-    private static final List<String> SYMBOL_NAMES = FrequencySymbols.SELECTABLE;
 
     @Override
     public ResourceLocation getPluginUid() {
@@ -75,23 +67,9 @@ public class AddonJEIPlugin implements IModPlugin {
 
     @Override
     public void onRuntimeAvailable(IJeiRuntime jeiRuntime) {
-        List<ItemStack> symbolStacks = new ArrayList<>();
-        for (var entry : BuiltInRegistries.ITEM.entrySet()) {
-            ResourceLocation id = entry.getKey().location();
-            if (!id.getNamespace().equals("frequency")) continue;
-            String path = id.getPath();
-            if (!path.startsWith("symbol_")) continue;
-            if (path.equals("symbol_frame")) continue;
-            if (path.equals("symbol_empty")) continue;
-
-            symbolStacks.add(new ItemStack(entry.getValue()));
-        }
-        // Sort into the frequency mod's exact order
-        symbolStacks.sort(Comparator.comparingInt(s -> {
-            String p = s.getItem().builtInRegistryHolder().key().location().getPath();
-            int idx = SYMBOL_NAMES.indexOf(p);
-            return idx >= 0 ? idx : Integer.MAX_VALUE;
-        }));
+        // Upstream's own symbol lists, in its own order, for every tier (CMP-01). Empty when
+        // Frequency Create is absent or unsupported, which simply adds no ingredients.
+        List<ItemStack> symbolStacks = FrequencyCompat.selectableSymbols();
         if (!symbolStacks.isEmpty()) {
             jeiRuntime.getIngredientManager().addIngredientsAtRuntime(VanillaTypes.ITEM_STACK, symbolStacks);
         }

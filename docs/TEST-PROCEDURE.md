@@ -122,8 +122,8 @@ Automated coverage lives in `src/test/java/.../gametest` and `.../unit`; see `AG
 | E5 | In the symbol picker for a preset slot, select a symbol. | Preset data updates and syncs to server. |
 | E6 | Middle-click on an **empty** preset slot. | Click is consumed (slot interaction), but picker does not open. |
 | E7 | Watch the log/network while picking a symbol from the picker. | The picker closes **immediately** and exactly **one** open-menu request is sent — not two, and no lingering screen. |
-| E8 | With Frequency Create **0.2.1**, middle-click a frequency slot holding any tier's symbol. | Frequency Create's own picker opens (its layout, its four categories). Picking a symbol sets the link's frequency and reopens the link GUI; Escape reopens it unchanged. |
-| E9 | Repeat E8 for each tier: brass, andesite, copper, creative. | Each opens its own tier's picker, and the picked item is that tier's item — tiers are different frequencies, so the item must match the picker. |
+| E8 | With Frequency Create **0.2.1**, middle-click a frequency slot that holds a symbol. | Frequency Create's own picker opens — its layout, its four categories (Digits, Letters, Special, Math). Picking a symbol sets the link's frequency and reopens the link GUI; **Escape also reopens it**, unchanged. |
+| E9 | Repeat E8 for each tier: brass, andesite, copper, creative. The tier shown is the one held in your main hand, else the slot's current symbol, else brass. | Each opens that tier's picker, and the picked item is that tier's item — tiers are different frequencies, so the item must match the picker. Hold an andesite symbol and the picker should show andesite even for an empty slot. |
 | E10 | Install Frequency Create **0.1.5** (or any version the mod does not list as supported) and middle-click a slot. | Nothing opens. The log has **one** WARN naming our supported version and the installed one. **No crash, no disconnect, no half-open screen.** |
 | E11 | Same as E10, but watch a dedicated server's log while a client with the unsupported version joins and clicks. | The server refuses the request the same way; the client is not left staring at a dead screen. |
 

@@ -2,15 +2,14 @@ package com.ggrgg.createredstonelinkgui.client.screen;
 
 import com.ggrgg.createredstonelinkgui.common.menu.VectorThrusterLinkMenu;
 import com.ggrgg.createredstonelinkgui.common.network.OpenLinkMenuPayload;
+import com.ggrgg.createredstonelinkgui.common.network.OpenSymbolPickerPayload;
 import com.ggrgg.createredstonelinkgui.common.network.VectorThrusterFrequencyPayload;
-import com.ggrgg.createredstonelinkgui.compat.frequency.FrequencyItemHelper;
-import com.ggrgg.createredstonelinkgui.compat.frequency.SymbolPickerScreen;
 
-import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
+import net.neoforged.neoforge.network.PacketDistributor;
 
 public class VectorThrusterLinkConfigScreen extends AbstractLinkConfigScreen<VectorThrusterLinkMenu> {
 
@@ -36,34 +35,23 @@ public class VectorThrusterLinkConfigScreen extends AbstractLinkConfigScreen<Vec
         return 30;
     }
 
+    /**
+     * One thruster block exposes four independent frequency pairs, so the picker request carries the
+     * side key; the base class owns the click handling.
+     */
     @Override
-    public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        // Handle middle-click on frequency slots for vector thruster menus
-        if (button == 2) {
-            int slot = hitTestFrequencySlot(mouseX, mouseY);
-            if (slot >= 0) {
-                ItemStack current = this.menu.getSlot(slot).getItem();
-                if (FrequencyItemHelper.isFrequencySymbol(current)) {
-                    Minecraft.getInstance().setScreen(new SymbolPickerScreen(
-                        this.menu.getPos(),
-                        // onPick: update local slot and send VectorThrusterFrequencyPayload
-                        picked -> {
-                            this.menu.getSlot(slot).set(picked);
-                            net.neoforged.neoforge.network.PacketDistributor.sendToServer(
-                                new VectorThrusterFrequencyPayload(
-                                    this.menu.getPos(), picked, slot, this.menu.getSideKey()));
-                        },
-                        // onClose: reopen the vector thruster menu with correct side key
-                        () -> net.neoforged.neoforge.network.PacketDistributor.sendToServer(
-                            new OpenLinkMenuPayload(this.menu.getPos(), this.menu.getSideKey()))
-                    ));
-                    return true;
-                }
-                return true; // consume click even if not a frequency symbol
-            }
+    protected OpenSymbolPickerPayload pickerRequest(int kind, int slotIndex) {
+        if (kind == OpenSymbolPickerPayload.KIND_PRESET) {
+            return super.pickerRequest(kind, slotIndex);
         }
-        // Fall through to the base class for preset panel handling
-        return super.mouseClicked(mouseX, mouseY, button);
+        return new OpenSymbolPickerPayload(this.menu.getPos(), OpenSymbolPickerPayload.KIND_VECTOR,
+            slotIndex, 0, false, this.menu.getSideKey());
+    }
+
+    /** Reopens this face's menu, which needs the side key to resolve the right behaviour. */
+    @Override
+    protected void reopenAfterPicker() {
+        PacketDistributor.sendToServer(new OpenLinkMenuPayload(this.menu.getPos(), this.menu.getSideKey()));
     }
 
     @Override

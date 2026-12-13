@@ -132,8 +132,9 @@ Traps, all of which cost time to rediscover:
   into `run/mods` (gitignored) — that directory is the gametest game dir. Do not fetch "latest":
   Sable 2.x requires NeoForge `[21.1.228,)` and will not load against the pin, so the script pins
   1.2.2. `TinyCreateAuditGameTests` asserts that `TinyRedstoneLink`'s method table still throws
-  server-side; `SableAuditGameTests` asserts the companion API and the Euclidean no-op. A *failing*
-  audit test is the signal that the rule it guards has died.
+  server-side; `SableAuditGameTests` asserts the companion API and the Euclidean no-op;
+  `FrequencySymbolGameTests` asserts that a symbol pick lands in the link and not in the held
+  item. A *failing* audit test is the signal that the rule it guards has died.
 - **Gametests run on the server thread**, so a handler's `context.enqueueWork(...)` can be run
   inline by a fake `IPayloadContext`; see `FakePayloadContext`.
 - Payload codecs are transport and accept any int. Validation lives in `handleServer`, so test it
@@ -188,7 +189,7 @@ com.ggrgg.createredstonelinkgui
 ├── common/                        SERVER-SAFE. Must never import a client-only class.
 │   ├── gui/                       LinkScreenGeometry — client-free hit-testing/layout maths
 │   ├── menu/                      4 MenuTypes + AbstractLinkMenu (layout, ghost slots) + PresetLayout
-│   ├── network/                   12 CustomPacketPayloads: 11 client→server, 1 server→client
+│   ├── network/                   13 CustomPacketPayloads: 12 client→server, 1 server→client
 │   ├── preset/                    player attachment storage + ClipboardCloneable bridge
 │   ├── <X>Helper / <X>Compatibility optional-mod bridges (reflection lives here)
 ├── client/                        client-only screens, widgets, input handlers
@@ -383,6 +384,18 @@ reflection is the only option. The shape that makes it safe:
   re-keying, leaving links transmitting on their old frequency (REF-02).
 - Permission checks fail **closed**: `VoidLinkHelper#canInteract` answers "no" when ownership
   cannot be verified while the mod is installed (POL-01).
+
+**Optional mod published on the Modrinth maven: `compileOnly` + a typed bridge, presence-gated.**
+Frequency Create has no maven of its own, but Modrinth serves every project file as an artifact, so
+`compileOnly "maven.modrinth:frequency-create:0.2.1"` makes their types available at compile time
+while their mod supplies them at runtime. That is what lets the compat *subclass* their menu, which
+reflection cannot do. The price is that a compile dependency on an optional mod needs a gate:
+`FrequencyCompat` checks presence, an exact version, an API-shape probe (by class name, never
+`instanceof`) and that the override really binds, and every entry point catches `Throwable` —
+`LinkageError` is an `Error`, so `catch (Exception)` would miss exactly the failure this guards.
+The contract is that an unsupported version disables the feature; it never crashes. Pin the version
+in `gradle.properties`, record it in `docs/COMPAT-VERSIONS.md`, and widen
+`FrequencyCompat.SUPPORTED_VERSIONS` only after diffing and testing the new release.
 
 **TinyCreate is a special case**: reflection is restricted to *fields*, never the method table —
 see invariant 1 above, which is now backed by a stack trace.

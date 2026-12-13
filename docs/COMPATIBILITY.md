@@ -46,11 +46,9 @@ behaviour, it already works. Only reach for a new bridge when X has its own beha
 | **Create Utilities** (void links) | `Class.forName("me.duquee.createutilities.blocks.voidtypes.VoidLinkBehaviour")` | reflective | no artifact to compile against; ownership API is the mod's own | void-link feature off; `VoidLinkHelper#canInteract` **fails closed** |
 | **Create: Propulsion Simulated** | `Class.forName(...VectorRedstoneLinkBehaviour)` | reflective | four separate `BehaviourType`s (`WEST/EAST/DOWN/UP`), one per thruster face, keyed by a side string | vector-thruster frequencies off |
 | **TinyCreate + Tiny Redstone** | `Class.forName("com.dfined.minecraft.create.TinyRedstoneLink")` | **field-only** reflection | touching that class's method table loads `PoseStack`, which throws on a dedicated server (AUD-01) | tiny-link support off |
-| **Frequency Create** | registry scan for namespace `frequency` | no bridge at all | symbols are ordinary items; the picker reads `BuiltInRegistries.ITEM` | picker lists nothing |
+| **Frequency Create** | `ModList` + version gate, then `compileOnly` types | **their menu, subclassed** | their packet dispatches virtually, so `swapSymbol` can be redirected into our slot; the copied UI went stale in a single release (CMP-01) | picker off, one WARN; every other feature unaffected |
 
-Target versions for every row above: [`COMPAT-VERSIONS.md`](COMPAT-VERSIONS.md). The Frequency Create
-row is currently **stale** — the picker mirrors v0.1.5, and v0.1.6 replaced the flat `symbol_*`
-items with tiered `brass_/andesite_/copper_/creative_symbol_*` families.
+Target versions for every row above: [`COMPAT-VERSIONS.md`](COMPAT-VERSIONS.md).
 | **Sable + sable-companion** | `Class.forName("dev.ryanhcode.sable.companion.SableCompanion")` | reflective, `INSTANCE` | companion library is the authors' supported API; no maven coordinate here | distance falls back to Euclidean |
 | **JEI / EMI** | plugin loader | `compileOnly`, typed | the host gates loading, so reflective bridging is unnecessary | no ghost-drag |
 
@@ -66,6 +64,13 @@ items with tiered `brass_/andesite_/copper_/creative_symbol_*` families.
   reflecting on `LinkBehaviour` only removed compiler safety.
 - **CPS uses side keys** because one thruster block exposes four independent frequency pairs;
   the menu is per-side, not per-block.
+- **Frequency Create's menu is reused, not copied.** Their `SymbolSwapMenu#swapSymbol` writes the
+  player's inventory slot, so a copy of their screen was once the only way to write our ghost
+  slots — and that copy broke the moment they tiered their items. The compat now subclasses the
+  menu (their packet calls `swapSymbol` virtually) and opens it under *their* `MenuType`, so the
+  screen is theirs and cannot drift. `FrequencyCompat` gates the whole thing on presence, an exact
+  version, an API shape probe and a check that the override really binds; the worst case is a
+  picker that does not open.
 - **Every probe is `synchronized`** because it is reachable from enqueued payload tasks.
 
 ## What Sable already patches for us

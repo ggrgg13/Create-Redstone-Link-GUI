@@ -41,6 +41,7 @@ $Mods = @(
     @{ n = 'Sable 1.2.2';          f = 'sable-neoforge-1.21.1-1.2.2.jar';  u = 'https://cdn.modrinth.com/data/T9PomCSv/versions/3FMsUjO4/sable-neoforge-1.21.1-1.2.2.jar'; s = 'c5ecd3fcf60a31d84112c708abe29e341b2d1b73' }
     @{ n = 'TinyCreate 1.3.1';     f = 'tinycreate_mc_1.21.1-1.3.1.jar';   u = 'https://cdn.modrinth.com/data/3YYD9Onk/versions/8NCkQJN5/tinycreate_mc_1.21.1-1.3.1.jar'; s = 'a1186ea64c075548ed10b7166d26481d48489c9c' }
     @{ n = 'Tiny Redstone 6.1.6';  f = 'tinyredstone-1.21.1-6.1.6.jar';    u = 'https://cdn.modrinth.com/data/ThvCqQMh/versions/WMiFY8q7/tinyredstone-1.21.1-6.1.6.jar'; s = 'c78ec4ce697f97eccee41643030a239410965a3f' }
+    @{ n = 'Frequency Create 0.2.1'; f = 'frequency-1.21.1-neoforge-0.2.1.jar'; u = 'https://cdn.modrinth.com/data/RgoFrYci/versions/EliWlXoD/frequency-1.21.1-neoforge-0.2.1.jar'; s = 'c236b577b709546afc53bdbea313aca6bae1ae5c' }
 )
 
 Write-Host "Target: $TargetDir"

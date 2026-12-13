@@ -1,5 +1,12 @@
 ## Changelog
 
+# 1.21.1-1.9.4
+
+- The symbol picker is Frequency Create's own menu again: every tier (brass, andesite, copper, creative), the Math category, and any symbol they add — it no longer needs a mod update when they rename or add one
+- Picking a symbol now writes the link's frequency instead of your held item, then returns you to the link GUI
+- Frequency Create **0.2.1** is what the picker supports; on any other version the click does nothing and the log names both versions, instead of failing in some more creative way
+- Symbol items from every tier are listed in JEI and EMI again
+
 # 1.21.1-1.9.3
 
 - Claim and protection mods now apply: opening the link GUI, setting frequencies, toggling a mode and relocating a link all ask the same break/place events those mods cancel, and are refused where they object

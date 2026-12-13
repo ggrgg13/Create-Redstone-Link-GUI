@@ -49,11 +49,24 @@ public record PresetSlotUpdatePayload(int presetIndex, int slotIndex, ItemStack 
                     "[preset] dropping preset_slot_update from {} - rate limited", player.getGameProfile().getName());
                 return;
             }
-            FrequencyPresetData data = FrequencyPresetData.get(player);
-            data.setStack(payload.presetIndex, payload.slotIndex, payload.stack);
-            // Echo the authoritative state back so the panel's copy cannot drift from the
-            // server's, e.g. when the server rejects an out-of-range slot index.
-            PresetSyncPayload.send(player);
+            applyCore(player, payload.presetIndex(), payload.slotIndex(), payload.stack());
         });
+    }
+
+    /** Guarded entry point for the Frequency Create symbol picker (CMP-01). */
+    public static boolean applyFromPicker(ServerPlayer player, int presetIndex, int slotIndex, ItemStack stack) {
+        if (!PayloadGuards.notSpectator(player)) return false;
+        if (!PacketThrottle.allow(player)) return false;
+        return applyCore(player, presetIndex, slotIndex, stack);
+    }
+
+    /** The write itself, without permission checks. */
+    static boolean applyCore(ServerPlayer player, int presetIndex, int slotIndex, ItemStack stack) {
+        FrequencyPresetData data = FrequencyPresetData.get(player);
+        data.setStack(presetIndex, slotIndex, stack);
+        // Echo the authoritative state back so the panel's copy cannot drift from the
+        // server's, e.g. when the server rejects an out-of-range slot index.
+        PresetSyncPayload.send(player);
+        return true;
     }
 }

@@ -1,27 +1,22 @@
 package com.ggrgg.createredstonelinkgui.compat.frequency;
 
-import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 
 /**
- * Shared utility for frequency symbol item detection.
- * Eliminates the duplicated isFrequencySymbol method between
- * AbstractLinkConfigScreen and FrequencyPresetPanel.
+ * "Is this item one of Frequency Create's symbol items?"
+ *
+ * <p>Delegates to {@link FrequencyCompat}, which answers {@code false} when the mod is absent, its
+ * version is not one we were built against, or its API moved. Before CMP-01 this scanned registry
+ * ids for a {@code symbol_} prefix — a copy of upstream's naming scheme that broke silently when
+ * v0.1.6 renamed every item, and which could never see a new tier. The gate now asks the mod's own
+ * marker interface, so a rename cannot fool it.
  */
-public class FrequencyItemHelper {
+public final class FrequencyItemHelper {
 
-    /**
-     * Check if the given ItemStack is a frequency symbol item
-     * (from the "frequency" namespace, with a "symbol_" path, excluding "symbol_frame").
-     */
+    private FrequencyItemHelper() {
+    }
+
     public static boolean isFrequencySymbol(ItemStack stack) {
-        if (stack.isEmpty()) return false;
-        ResourceLocation id = BuiltInRegistries.ITEM.getKey(stack.getItem());
-        if (!id.getNamespace().equals("frequency")) return false;
-        String path = id.getPath();
-        if (!path.startsWith("symbol_")) return false;
-        if (path.equals("symbol_frame")) return false;
-        return true;
+        return FrequencyCompat.isSymbol(stack);
     }
 }

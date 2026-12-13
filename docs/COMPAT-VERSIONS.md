@@ -20,11 +20,16 @@ Recording the target version turns "the compat is broken, where do I start?" int
 against v0.2.1, starting at these three files". The version is also the *evidence*, not a guess:
 each row says how it was determined, so a wrong claim is falsifiable.
 
+The Frequency Create row is now **0.2.1**, because CMP-01 replaced the copy with a subclass of their
+menu: there is no local symbol list or layout left to drift, and the compile dependency pins the
+version we build against. The row still matters — it is what tells the next reader which release to
+diff when the subclass stops compiling.
+
 ## Optional integrations
 
 | Integration | Mod id | Code targets | How that was determined | Diff first |
 |---|---|---|---|---|
-| Frequency Create symbols and picker | `frequency` | **v0.1.5** (`29bbc50`, released 2026-05-24) | `FrequencySymbols.ALL` is byte-identical to that tag's `SYMBOL_NAMES` — same 73 entries in the same order. `SymbolPickerScreen`'s layout constants (`BUTTON_SIZE 20`, `SPACING 2`, `MAX_ITEMS_PER_ROW 10`, `CHECKBOX 8/14`, `CONTENT_PADDING 8`) and its three categories (`digits`, `letters`, `symbols`) also match `SymbolSwapScreen` at that tag. **Stale since v0.1.6.** | `init/FrequencyModItems.java` (symbol names), `client/gui/SymbolSwapScreen.java` (layout), `world/inventory/SymbolSwapMenu.java` (what a pick does) |
+| Frequency Create symbols and picker | `frequency` | **0.2.1** (`78fc8fc`, released 2026-10-29) | Compile-time target: `gradle.properties` pins `frequency_version=0.2.1`, resolved as `compileOnly` from the Modrinth maven, and the compat subclasses `SymbolSwapMenu` and calls `FrequencyModItems.getAll*SymbolStacks()` — so a release that changes either fails our build rather than degrading at runtime. Runtime target: `FrequencyCompat.SUPPORTED_VERSIONS` is the same string, and `FrequencySymbolGameTests` passes against the 0.2.1 jar in `run/mods`. **Was v0.1.5** until CMP-01; that copy of the picker went stale at v0.1.6 and is deleted. | `world/inventory/SymbolSwapMenu.java` (constructor + `swapSymbol`), `init/FrequencyModItems.java` (symbol lists), `client/gui/BaseSymbolSwapScreen.java` (what their screen expects), `network/SymbolSwapPacket.java` (the virtual dispatch we rely on) |
 | Create Utilities void links | `createutilities` | NeoForge port **0.3.2** (`bfb6845`) | Reflection surface (`VoidLinkBehaviour#getOwner`, `#setOwner`, `#canInteract`, `#testHit`, `TYPE`) checked member-by-member against that clone; nothing indicates an older target. | `me/duquee/createutilities/blocks/voidtypes/VoidLinkBehaviour.java` |
 | Create: Propulsion Simulated vector thrusters | `propulsionsimulated` | **2.1** (`7fb1a22`) | `VectorRedstoneLinkBehaviour` with the four side `TYPE`s and `setFrequency(boolean, ItemStack)` / `getFrequency(boolean)` / `testHit(Boolean, Vec3)`, all resolved against that clone. | `content/thruster/vector_thruster/VectorRedstoneLinkBehaviour.java` |
 | TinyCreate tiny links | `tinycreate` | **1.3.1** (jar the AUD-01 evidence was reproduced on) | The audit gametest asserts against the 1.3.1 jar. **The reference clone is 1.3.0**, one release behind — do not read it as the target. Only the `linkProvider` field is touched; the method table is never read. | `com/dfined/minecraft/create/TinyRedstoneLink.java` |

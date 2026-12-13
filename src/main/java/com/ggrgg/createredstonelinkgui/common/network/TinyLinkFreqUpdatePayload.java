@@ -47,18 +47,45 @@ public record TinyLinkFreqUpdatePayload(BlockPos pos, int cellIndex, boolean tra
             if (!PayloadGuards.withinReach(player, pos)) return;
             if (!PayloadGuards.canModifyBlock(player, pos)) return;
 
-            Object cell = TinyRedstoneCreateCompatibility.findCell(level, pos, payload.cellIndex());
-            if (cell == null) return;
-
-            TinyRedstoneCreateCompatibility.updateFrequencies(cell, payload.freq1(), payload.freq2());
-            TinyRedstoneCreateCompatibility.updateTransmitter(cell, payload.transmitter());
-
-            var be = level.getBlockEntity(pos);
-            if (be != null) {
-                TinyRedstoneCreateCompatibility.flagSync(be);
-                be.setChanged();
-                level.sendBlockUpdated(pos, be.getBlockState(), be.getBlockState(), 3);
-            }
+            applyCore(level, pos, payload.cellIndex(), payload.transmitter(), payload.freq1(), payload.freq2());
         });
+    }
+
+    /**
+     * Guarded entry point for the Frequency Create symbol picker (CMP-01).
+     *
+     * <p>Only one of the cell's two frequencies changes here, so the other is read back from the
+     * cell rather than trusted from the client — the picker payload carries a single symbol.
+     */
+    public static boolean applyFromPicker(ServerPlayer player, BlockPos pos, int cellIndex,
+                                          boolean transmitter, int slotIndex, ItemStack symbol) {
+        if (!PayloadGuards.withinReach(player, pos)) return false;
+        if (!PayloadGuards.canModifyBlock(player, pos)) return false;
+
+        Level level = player.level();
+        Object cell = TinyRedstoneCreateCompatibility.findCell(level, pos, cellIndex);
+        if (cell == null) return false;
+
+        ItemStack first = slotIndex == 0 ? symbol : TinyRedstoneCreateCompatibility.getFreq1(cell);
+        ItemStack second = slotIndex == 0 ? TinyRedstoneCreateCompatibility.getFreq2(cell) : symbol;
+        return applyCore(level, pos, cellIndex, transmitter, first, second);
+    }
+
+    /** The write itself, without permission checks. */
+    static boolean applyCore(Level level, BlockPos pos, int cellIndex, boolean transmitter,
+                             ItemStack freq1, ItemStack freq2) {
+        Object cell = TinyRedstoneCreateCompatibility.findCell(level, pos, cellIndex);
+        if (cell == null) return false;
+
+        TinyRedstoneCreateCompatibility.updateFrequencies(cell, freq1, freq2);
+        TinyRedstoneCreateCompatibility.updateTransmitter(cell, transmitter);
+
+        var be = level.getBlockEntity(pos);
+        if (be != null) {
+            TinyRedstoneCreateCompatibility.flagSync(be);
+            be.setChanged();
+            level.sendBlockUpdated(pos, be.getBlockState(), be.getBlockState(), 3);
+        }
+        return true;
     }
 }

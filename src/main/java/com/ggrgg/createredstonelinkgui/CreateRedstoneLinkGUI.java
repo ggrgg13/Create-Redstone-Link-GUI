@@ -18,6 +18,7 @@ import net.neoforged.neoforge.client.event.RegisterMenuScreensEvent;
 
 import com.ggrgg.createredstonelinkgui.common.network.CopyToPresetPayload;
 import com.ggrgg.createredstonelinkgui.common.network.OpenLinkMenuPayload;
+import com.ggrgg.createredstonelinkgui.common.network.OpenSymbolPickerPayload;
 import com.ggrgg.createredstonelinkgui.common.network.PasteFromPresetPayload;
 import com.ggrgg.createredstonelinkgui.common.network.PresetSlotUpdatePayload;
 import com.ggrgg.createredstonelinkgui.common.network.PacketThrottle;
@@ -120,6 +121,12 @@ public class CreateRedstoneLinkGUI {
                 OpenLinkMenuPayload.TYPE,
                 OpenLinkMenuPayload.CODEC,
                 OpenLinkMenuPayload::handleServer
+        );
+        // Frequency Create symbol picker (CMP-01). New payload, so this is a protocol change.
+        registrar.playToServer(
+                OpenSymbolPickerPayload.TYPE,
+                OpenSymbolPickerPayload.CODEC,
+                OpenSymbolPickerPayload::handleServer
         );
         // Preset system packets
         registrar.playToServer(

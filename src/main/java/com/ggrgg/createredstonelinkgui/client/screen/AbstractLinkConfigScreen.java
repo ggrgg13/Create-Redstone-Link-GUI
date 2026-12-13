@@ -3,14 +3,16 @@ package com.ggrgg.createredstonelinkgui.client.screen;
 import java.util.ArrayList;
 import java.util.List;
 
+import com.ggrgg.createredstonelinkgui.client.FrequencyPickerClient;
 import com.ggrgg.createredstonelinkgui.client.RedstoneLinkMoveHandler;
 import com.ggrgg.createredstonelinkgui.client.screen.widget.FrequencyPresetPanel;
 import com.ggrgg.createredstonelinkgui.common.gui.LinkScreenGeometry;
 import com.ggrgg.createredstonelinkgui.common.menu.AbstractLinkMenu;
 import com.ggrgg.createredstonelinkgui.common.menu.FrequencyHelper;
+import com.ggrgg.createredstonelinkgui.common.network.OpenLinkMenuPayload;
+import com.ggrgg.createredstonelinkgui.common.network.OpenSymbolPickerPayload;
 import com.ggrgg.createredstonelinkgui.common.preset.FrequencyPresetData;
 import com.ggrgg.createredstonelinkgui.compat.frequency.FrequencyItemHelper;
-import com.ggrgg.createredstonelinkgui.compat.frequency.SymbolPickerScreen;
 
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
@@ -25,6 +27,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
+import net.neoforged.neoforge.network.PacketDistributor;
 
 /**
  * Abstract base for redstone link and void link config screens.
@@ -258,14 +261,7 @@ public abstract class AbstractLinkConfigScreen<T extends AbstractLinkMenu>
                         if (bounds != null && bounds.contains((int) mouseX, (int) mouseY)) {
                             ItemStack current = presetData.getStack(row, col);
                             if (FrequencyItemHelper.isFrequencySymbol(current)) {
-                                final int r = row;
-                                final int c = col;
-                                Minecraft.getInstance().setScreen(new SymbolPickerScreen(this.menu.getPos(),
-                                    stack -> {
-                                        presetData.setStack(r, c, stack);
-                                        net.neoforged.neoforge.network.PacketDistributor.sendToServer(
-                                            new com.ggrgg.createredstonelinkgui.common.network.PresetSlotUpdatePayload(r, c, stack));
-                                    }));
+                                openSymbolPicker(OpenSymbolPickerPayload.KIND_PRESET, row * 2 + col);
                                 return true;
                             }
                             return true; // consume click
@@ -288,13 +284,38 @@ public abstract class AbstractLinkConfigScreen<T extends AbstractLinkMenu>
             if (slot >= 0) {
                 ItemStack current = this.menu.getSlot(slot).getItem();
                 if (FrequencyItemHelper.isFrequencySymbol(current)) {
-                    Minecraft.getInstance().setScreen(new SymbolPickerScreen(this.menu.getPos(), slot));
+                    openSymbolPicker(OpenSymbolPickerPayload.KIND_LINK, slot);
                     return true;
                 }
                 return true;
             }
         }
         return super.mouseClicked(mouseX, mouseY, button);
+    }
+
+    /**
+     * Opens Frequency Create's own symbol picker for a slot (CMP-01).
+     *
+     * <p>The picker is theirs — layout, categories and symbol lists included — so this mod no longer
+     * keeps a copy that can go stale. The server routes the pick into {@link #pickerRequest}'s
+     * target, and {@link #reopenAfterPicker} brings this screen back.
+     */
+    private void openSymbolPicker(int kind, int slotIndex) {
+        FrequencyPickerClient.open(pickerRequest(kind, slotIndex), this::reopenAfterPicker);
+    }
+
+    /**
+     * The picker request for a slot in this screen. Overridden where the target is not a plain link
+     * (TinyCreate cells carry a cell index, vector thrusters a side key); preset slots are the same
+     * in every screen.
+     */
+    protected OpenSymbolPickerPayload pickerRequest(int kind, int slotIndex) {
+        return new OpenSymbolPickerPayload(this.menu.getPos(), kind, slotIndex, 0, false, "");
+    }
+
+    /** Packet that brings this screen back once the picker closes. */
+    protected void reopenAfterPicker() {
+        PacketDistributor.sendToServer(new OpenLinkMenuPayload(this.menu.getPos(), ""));
     }
 
     // ==================== 跳过预设槽位渲染 ====================

@@ -16,8 +16,8 @@ tracker** — tick items as they land, per the rules in [`README.md`](README.md)
 | 2 | Consolidation & cleanup | 7 | 7 | **Done** |
 | 3 | Test coverage | 7 | 7 | **Done** |
 | 4 | Release & ecosystem | 5 | 5 | **Done** |
-| 5 | Upstream compatibility | 1 | 0 | **Planned — CMP-01** |
-| — | **Total** | **35** | **34** | |
+| 5 | Upstream compatibility | 1 | 1 | **Done** |
+| — | **Total** | **35** | **35** | |
 
 Effort: **S** ≤ 1 h · **M** ≈ half day · **L** ≥ 1 day.
 
@@ -1253,7 +1253,7 @@ tractable is [`COMPAT-VERSIONS.md`](COMPAT-VERSIONS.md).
 
 ### CMP-01 · Frequency Create 0.2.1 compat through its own menu — **M**
 
-- [ ] **Status** — todo
+- [x] **Status** — done (1.21.1-1.9.4)
 
 **Problem.** The Frequency Create compat re-implements that mod's symbol picker: `SymbolPickerScreen`
 is 410 lines of copied layout constants, atlas UVs and a 73-entry symbol list, all frozen at
@@ -1335,6 +1335,40 @@ one crash this design could otherwise still produce.
 build at the next pin bump instead of degrading at runtime, which is the outcome we want and the
 reason `COMPAT-VERSIONS.md` exists. The screen itself stays manual — no automated tier renders.
 
+**Delivered.** Their menu is reused at all four picker call sites (link, preset row, TinyCreate cell,
+vector thruster face), selected by a `kind` field on the new `OpenSymbolPickerPayload`; the symbol
+lists, categories and layout are theirs. `SymbolPickerScreen` (410 lines) and `FrequencySymbols`
+(the 73-entry copy) are deleted; detection is now `item instanceof ISymbolItem` behind the gate,
+and JEI/EMI list `FrequencyModItems.getAll*SymbolStacks()`.
+
+Three things the implementation changed from the plan, each worth knowing:
+
+- **The write had to be split out of four handlers.** Each picker target reuses the existing
+  payload's write path, but the handlers keep their own `PayloadGuards` lines (TST-05 requires the
+  guard inside `handleServer`), so each gained `applyCore` (unguarded) plus `applyFromPicker`
+  (guards + core). Two guard sites per payload, both explicit; a guard cannot be reached only
+  through a helper the convention test cannot see.
+- **The gate caught a real bug during development.** `ItemStack.STREAM_CODEC` rejects an empty
+  stack, and an empty frequency slot is the normal case. The gate logged one WARN, disabled the
+  picker and left the server running — exactly the contract — and the gametest named the cause. The
+  fix is a stand-in stack, since the value only drives their "currently selected" highlight.
+- **The audit gametest cannot open a menu.** A fixture player has no negotiated payload set, so
+  NeoForge refuses the open-screen payload. `FrequencySymbolsBridge` therefore separates
+  `createMenu` from `openPicker`, and the test drives `swapSymbol` on the menu directly — which is
+  the assertion that matters (the pick lands in the link, not the held item).
+
+**Verified.** `./gradlew build` and 52 gametests green **with** Frequency Create 0.2.1 in
+`run/mods` and **without** it (three audit tests no-op). Falsifications:
+
+- widening `SUPPORTED_VERSIONS` to include `0.1.5` makes `FrequencyGateTest#otherVersionsAreRejected`
+  fail;
+- calling `super.swapSymbol` from the override produces
+  `ArrayIndexOutOfBoundsException: Index -1 out of bounds` — the exact crash the sentinel slot and
+  the binding self-check exist to prevent.
+
+**Still manual.** The picker itself is a screen: TestProcedure E8–E11 cover per-tier opening and the
+version-mismatch case.
+
 ---
 
 ## Decision log
@@ -1378,6 +1412,8 @@ reason `COMPAT-VERSIONS.md` exists. The screen itself stays manual — no automa
 | — | `README.md` is the maintainer's file; agents may not edit it | It is the public storefront, written in the maintainer's voice. Other files must not point at README sections either — a changelog line once said 'see the README' for a section the maintainer then deleted. |
 | — | Optional test mods are downloaded by `scripts/fetch-test-mods.*`, pinned to Sable 1.2.2 | Sable 2.x declares `neoforge [21.1.228,)` and FML refuses to load it against the `neo_version` pin (21.1.219), so the audit could not run at all with the newest build. 1.2.2 is the newest 1.21.1 build that accepts 21.1.219 and bundles the identical `sable-companion 1.6.0`, so the API under audit is the same. Raising the pin just to run the newest Sable would raise this mod's published minimum NeoForge version for every user — a real compatibility cost for a test — so the pin stays and the test mod is versioned instead. |
 | — | An unsupported optional-mod version disables its feature instead of attempting it (CMP-01) | A minor compat must not be able to crash the game: a moved class throws `NoClassDefFoundError`, a changed signature throws `NoSuchMethodError`, and both are `LinkageError`s that `catch (Exception)` does not see. The version gate runs before any of that mod's classes are loaded, probes use class-name strings rather than `instanceof`, and every entry point catches `Throwable` and disables for the session. The accepted worst case is "the menu does not open, with one WARN naming both versions" — losing a convenience is recoverable, a crash in a GUI mod is not. |
+| — | Frequency Create's menu is subclassed via a `compileOnly` Modrinth-maven dependency (CMP-01) | Modrinth serves every project file as a maven artifact, so an optional mod can be a compile-time dependency without vendoring a jar or adding a CI download step — Gradle caches it once per machine. That is what makes subclassing possible, and subclassing is what removes the copy: their packet dispatches `swapSymbol` virtually, so the pick can be redirected into our slot while their own screen renders. The cost is a build-time contract on their constructor, which fails our build loudly at the next pin bump rather than degrading at runtime. |
+
 ## Open questions
 
 1. Does the preset panel bug reproduce on a dev client as described, or is there a sync path

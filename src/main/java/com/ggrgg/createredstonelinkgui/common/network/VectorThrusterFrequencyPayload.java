@@ -39,17 +39,31 @@ public record VectorThrusterFrequencyPayload(BlockPos pos, ItemStack selectedIte
             if (!PayloadGuards.withinReach(player, pos)) return;
             if (!PayloadGuards.canModifyBlock(player, pos)) return;
 
-            if (!VectorThrusterHelper.isLoaded()) return;
-
-            Object behaviour = VectorThrusterHelper.getBehaviour(level, pos, payload.sideKey());
-            if (behaviour != null) {
-                VectorThrusterHelper.setFrequency(behaviour, payload.slotIndex() == 0, payload.selectedItem());
-                var be = level.getBlockEntity(pos);
-                if (be != null) {
-                    be.setChanged();
-                    level.sendBlockUpdated(pos, be.getBlockState(), be.getBlockState(), 3);
-                }
-            }
+            applyCore(player, pos, payload.slotIndex(), payload.sideKey(), payload.selectedItem());
         });
+    }
+
+    /** Guarded entry point for the Frequency Create symbol picker (CMP-01). */
+    public static boolean applyFromPicker(ServerPlayer player, BlockPos pos, int slotIndex, String sideKey, ItemStack item) {
+        if (!PayloadGuards.withinReach(player, pos)) return false;
+        if (!PayloadGuards.canModifyBlock(player, pos)) return false;
+        return applyCore(player, pos, slotIndex, sideKey, item);
+    }
+
+    /** The write itself, without permission checks. */
+    static boolean applyCore(ServerPlayer player, BlockPos pos, int slotIndex, String sideKey, ItemStack item) {
+        if (!VectorThrusterHelper.isLoaded()) return false;
+
+        Level level = player.level();
+        Object behaviour = VectorThrusterHelper.getBehaviour(level, pos, sideKey);
+        if (behaviour == null) return false;
+
+        VectorThrusterHelper.setFrequency(behaviour, slotIndex == 0, item);
+        var be = level.getBlockEntity(pos);
+        if (be != null) {
+            be.setChanged();
+            level.sendBlockUpdated(pos, be.getBlockState(), be.getBlockState(), 3);
+        }
+        return true;
     }
 }

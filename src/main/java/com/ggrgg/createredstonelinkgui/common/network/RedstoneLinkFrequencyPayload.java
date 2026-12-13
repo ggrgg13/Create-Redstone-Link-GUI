@@ -34,33 +34,55 @@ public record RedstoneLinkFrequencyPayload(BlockPos pos, ItemStack selectedItem,
     public static void handleServer(RedstoneLinkFrequencyPayload payload, IPayloadContext context) {
         context.enqueueWork(() -> {
             ServerPlayer player = (ServerPlayer) context.player();
-            Level level = player.level();
             BlockPos pos = payload.pos();
 
             if (!PayloadGuards.withinReach(player, pos)) return;
             if (!PayloadGuards.canModifyBlock(player, pos)) return;
 
-            var be = level.getBlockEntity(pos);
-            if (be != null) {
-                LinkBehaviour behaviour = BlockEntityBehaviour.get(be, LinkBehaviour.TYPE);
-                if (behaviour != null) {
-                    // LinkBehaviour#setFrequency already re-keys the network and calls sendData(),
-                    // so only the dirty flag is ours to set. Sending a block update here as well
-                    // would be a second sync of the same change.
-                    FrequencyHelper.applyFrequencyChangeDirect(behaviour, payload.slotIndex() == 0, payload.selectedItem());
-                    be.setChanged();
-                } else {
-                    // Try VoidLinkBehaviour (Create Utilities)
-                    Object vlb = com.ggrgg.createredstonelinkgui.common.VoidLinkHelper.getBehaviour(level, pos);
-                    if (vlb != null) {
-                        // Ownership check — non-owners cannot change frequencies
-                        if (!com.ggrgg.createredstonelinkgui.common.VoidLinkHelper.canInteract(vlb, player)) return;
-                        FrequencyHelper.applyFrequencyChangeDirect(vlb, payload.slotIndex() == 0, payload.selectedItem());
-                        be.setChanged();
-                        level.sendBlockUpdated(pos, be.getBlockState(), be.getBlockState(), 3);
-                    }
-                }
-            }
+            applyCore(player, pos, payload.slotIndex(), payload.selectedItem());
         });
+    }
+
+    /**
+     * Guarded entry point for the Frequency Create symbol picker (CMP-01). That path reaches this
+     * slot through their menu instead of our handler, so it re-runs the same two checks rather than
+     * trusting the click that opened the picker — the player can walk away while it is open, and
+     * their menu's {@code stillValid} always answers true.
+     */
+    public static boolean applyFromPicker(ServerPlayer player, BlockPos pos, int slotIndex, ItemStack selectedItem) {
+        if (!PayloadGuards.withinReach(player, pos)) return false;
+        if (!PayloadGuards.canModifyBlock(player, pos)) return false;
+        return applyCore(player, pos, slotIndex, selectedItem);
+    }
+
+    /** The write itself, without permission checks. */
+    static boolean applyCore(ServerPlayer player, BlockPos pos, int slotIndex, ItemStack selectedItem) {
+        Level level = player.level();
+        var be = level.getBlockEntity(pos);
+        if (be == null) {
+            return false;
+        }
+        LinkBehaviour behaviour = BlockEntityBehaviour.get(be, LinkBehaviour.TYPE);
+        if (behaviour != null) {
+            // LinkBehaviour#setFrequency already re-keys the network and calls sendData(),
+            // so only the dirty flag is ours to set. Sending a block update here as well
+            // would be a second sync of the same change.
+            FrequencyHelper.applyFrequencyChangeDirect(behaviour, slotIndex == 0, selectedItem);
+            be.setChanged();
+            return true;
+        }
+        // Try VoidLinkBehaviour (Create Utilities)
+        Object vlb = com.ggrgg.createredstonelinkgui.common.VoidLinkHelper.getBehaviour(level, pos);
+        if (vlb == null) {
+            return false;
+        }
+        // Ownership check — non-owners cannot change frequencies
+        if (!com.ggrgg.createredstonelinkgui.common.VoidLinkHelper.canInteract(vlb, player)) {
+            return false;
+        }
+        FrequencyHelper.applyFrequencyChangeDirect(vlb, slotIndex == 0, selectedItem);
+        be.setChanged();
+        level.sendBlockUpdated(pos, be.getBlockState(), be.getBlockState(), 3);
+        return true;
     }
 }

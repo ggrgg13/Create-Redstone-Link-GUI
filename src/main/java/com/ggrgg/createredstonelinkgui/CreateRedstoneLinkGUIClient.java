@@ -1,5 +1,6 @@
 package com.ggrgg.createredstonelinkgui;
 
+import com.ggrgg.createredstonelinkgui.client.FrequencyPickerClient;
 import com.ggrgg.createredstonelinkgui.client.RedstoneLinkMoveHandler;
 
 import net.neoforged.api.distmarker.Dist;
@@ -9,6 +10,7 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.client.event.ScreenEvent;
 import net.neoforged.neoforge.client.event.InputEvent;
 import net.neoforged.neoforge.client.gui.ConfigurationScreen;
 import net.neoforged.neoforge.client.gui.IConfigScreenFactory;
@@ -34,6 +36,17 @@ public class CreateRedstoneLinkGUIClient {
     @SubscribeEvent
     static void onClientTick(ClientTickEvent.Post event) {
         RedstoneLinkMoveHandler.clientTick();
+        FrequencyPickerClient.clientTick();
+    }
+
+    /**
+     * Brings our link GUI back after Frequency Create's symbol screen closes (CMP-01). Their screen
+     * closes through {@code onClose()}, which ends in {@code setScreen(null)} and therefore posts
+     * this event — for a pick and for Escape alike.
+     */
+    @SubscribeEvent
+    static void onScreenClosing(ScreenEvent.Closing event) {
+        FrequencyPickerClient.onScreenClosing(event.getScreen());
     }
 
     @SubscribeEvent
