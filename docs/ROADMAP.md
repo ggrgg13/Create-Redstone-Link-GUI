@@ -1253,7 +1253,7 @@ tractable is [`COMPAT-VERSIONS.md`](COMPAT-VERSIONS.md).
 
 ### CMP-01 · Frequency Create 0.2.1 compat through its own menu — **M**
 
-- [x] **Status** — done (1.21.1-1.9.4)
+- [x] **Status** — done (1.21.1-1.9.3)
 
 **Problem.** The Frequency Create compat re-implements that mod's symbol picker: `SymbolPickerScreen`
 is 410 lines of copied layout constants, atlas UVs and a 73-entry symbol list, all frozen at
@@ -1413,6 +1413,8 @@ version-mismatch case.
 | — | Optional test mods are downloaded by `scripts/fetch-test-mods.*`, pinned to Sable 1.2.2 | Sable 2.x declares `neoforge [21.1.228,)` and FML refuses to load it against the `neo_version` pin (21.1.219), so the audit could not run at all with the newest build. 1.2.2 is the newest 1.21.1 build that accepts 21.1.219 and bundles the identical `sable-companion 1.6.0`, so the API under audit is the same. Raising the pin just to run the newest Sable would raise this mod's published minimum NeoForge version for every user — a real compatibility cost for a test — so the pin stays and the test mod is versioned instead. |
 | — | An unsupported optional-mod version disables its feature instead of attempting it (CMP-01) | A minor compat must not be able to crash the game: a moved class throws `NoClassDefFoundError`, a changed signature throws `NoSuchMethodError`, and both are `LinkageError`s that `catch (Exception)` does not see. The version gate runs before any of that mod's classes are loaded, probes use class-name strings rather than `instanceof`, and every entry point catches `Throwable` and disables for the session. The accepted worst case is "the menu does not open, with one WARN naming both versions" — losing a convenience is recoverable, a crash in a GUI mod is not. |
 | — | Frequency Create's menu is subclassed via a `compileOnly` Modrinth-maven dependency (CMP-01) | Modrinth serves every project file as a maven artifact, so an optional mod can be a compile-time dependency without vendoring a jar or adding a CI download step — Gradle caches it once per machine. That is what makes subclassing possible, and subclassing is what removes the copy: their packet dispatches `swapSymbol` virtually, so the pick can be redirected into our slot while their own screen renders. The cost is a build-time contract on their constructor, which fails our build loudly at the next pin bump rather than degrading at runtime. |
+
+| — | `mod_version` stays `1.21.1-1.9.3` through CMP-01 rather than bumping for the new payload | The maintainer sets release versions, not the agent. It is safe today only because no `1.9.3` build has ever been published — the repo carries no release tags — so the payload set can still change within that version. **The moment a 1.9.3 jar ships, this becomes a protocol problem**: `mod_version` is the handshake version, so two different 1.9.3 builds would negotiate successfully while one of them lacks `OpenSymbolPickerPayload`. Bump before the next payload change after the first published 1.9.3. |
 
 ## Open questions
 
