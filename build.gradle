@@ -36,6 +36,14 @@ repositories {
 		name = "TerraformersMC"
 		url = "https://maven.terraformersmc.com/"
 	} // EMI Maven
+    // Frequency Create publishes no maven of its own, but Modrinth serves every project file this
+    // way. Used only for the compile-time compat that subclasses their SymbolSwapMenu (CMP-01);
+    // Gradle caches the artifact, so this is one fetch per machine, not per build.
+    maven {
+        name = "Modrinth"
+        url = "https://api.modrinth.com/maven"
+        content { includeGroup "maven.modrinth" }
+    }
 }
 
 base {
@@ -172,6 +180,12 @@ dependencies {
     localRuntime "mezz.jei:jei-${minecraft_version}-neoforge:${jei_version}"
     // EMI API
     compileOnly "dev.emi:emi-neoforge:${emi_version}:api"
+    // Frequency Create compat (CMP-01). compileOnly because the subclass needs their class at
+    // compile time while their mod supplies it at runtime; testCompileOnly so the audit gametest can
+    // name the same types inside presence-gated methods. Deliberately NOT localRuntime: that would
+    // put their mod - and its startup HTTP version check - into CI's gametest run.
+    compileOnly "maven.modrinth:frequency-create:${frequency_version}"
+    testCompileOnly "maven.modrinth:frequency-create:${frequency_version}"
     // JUnit 5 for src/test (ROADMAP TST-01). NeoForge's `junit` run type supplies the
     // platform itself, pinned at junit-platform 1.10.2 — the BOM below matches it.
     testImplementation platform("org.junit:junit-bom:5.10.2")
