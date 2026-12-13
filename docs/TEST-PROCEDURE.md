@@ -40,13 +40,33 @@ Automated coverage lives in `src/test/java/.../gametest` and `.../unit`; see `AG
 
 ## Prerequisites
 
-1. Start a **Creative** world (or Survival with cheats enabled).
+**Test environment (recorded 2026-12-13).** Manual runs use a dedicated server at
+`C:\minecraft-servers\link-test` that matches the Prism client instance
+`C:\minecraft\instances\link test`:
+
+| Component | Version |
+|---|---|
+| Minecraft | 1.21.1 |
+| NeoForge (client **and** server) | **21.1.268** |
+| Sable | 2.0.6 (matches the client) |
+| Frequency Create | 0.2.1 |
+
+NeoForge **21.1.268** is newer than the `21.1.219` pinned in `gradle.properties`. That pin is the
+mod's advertised floor and the version the automated gametests run on; the client moved up with the
+newest modlist (Sable 2.0.6 requires `[21.1.228,)`), so the server was installed at the same version
+to keep the two identical. Consequence worth remembering: the **manual** pass exercises Sable 2.0.6,
+while `SableAuditGameTests` can only use 1.2.2 — see `COMPAT-VERSIONS.md`.
+
+1. Start a **Creative** world (or Survival with cheats enabled). The reference server is flat and
+   creative with `spawn-protection=0`, which the permission rows below rely on.
 2. Have **Create** installed.
 3. Have **Create Utilities** installed (for Void Link tests).
-4. Give yourself the following items:
+4. Give yourself the following items. Frequency Create 0.2.1 tiers its symbols, so the old
+   `frequency:symbol_1` ids are only registry aliases — use the tiered ids:
    - `redstone_link` blocks (Create)
    - `void_link` blocks (Create Utilities)
-   - Frequency symbol items: `/give @p frequency:symbol_1`, `/give @p frequency:symbol_2`, etc.
+   - symbol items, e.g. `/give @p frequency:brass_symbol_1`, `frequency:andesite_symbol_a`,
+     `frequency:copper_symbol_math_add`, `frequency:creative_symbol_skull`
    - A few miscellaneous items (dirt, stone, etc.) for filling inventory slots.
    - A tool to break/place blocks.
 
