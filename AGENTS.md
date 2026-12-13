@@ -206,18 +206,16 @@ worth checking before every change under `common/` rather than after.
 
 ## Hard invariants
 
-> **⚠ Inherited and unverified — read this before enforcing them.**
-> This mod was written some time ago, when the author was new to Minecraft modding and
-> agentic coding was far less capable. Much of what follows was learned by trial and error,
-> not systematically verified, and it has not been re-checked against the current versions.
-> Items here, and in the Reflection policy and Failure handling sections below, may be
-> over-cautious, out of date, or simply wrong.
+> **Status: audited.** Every rule below was re-derived from evidence by roadmap phase 0.5
+> (`AUD-01` … `AUD-05`) and names the check that keeps it honest — a gametest, a source diff, or a
+> manual TestProcedure row where no automated tier can reach. The original list was written by trial
+> and error, when the author was new to modding; the audits found parts of it over-cautious, out of
+> date, or simply wrong, and rewrote those parts. These are tested rules, not folklore.
 >
-> Roadmap phase **0.5** (`AUD-01` … `AUD-05`) exists to re-derive them from evidence. Until an
-> item has been audited, treat it as a **strong default rather than law**: follow it, but if it
-> blocks a clearly better approach, verify the claim empirically first and then update this
-> file and the roadmap's **Decision log** in the same change. Do not preserve a rule just
-> because it is written here.
+> They remain hypotheses in principle. If one stops being true — a test goes red, an upstream
+> release changes the behaviour, a clearly better approach contradicts it — verify, then **delete or
+> rewrite the rule in the same change** and add a row to the roadmap's Decision log. Do not add a
+> rule here that has no evidence behind it: that is how the original list accumulated guesses.
 
 1. **Never access `TinyRedstoneLink`'s method table.** Any `getDeclaredMethod` / `getMethod` /
    method iteration on `com.dfined.minecraft.create.TinyRedstoneLink` forces `PoseStack` to load,
@@ -287,11 +285,15 @@ build moving ships. The implementation detail that matters here:
 - `ServerSubLevel#getLevel()` returns **the parent level** ("the parent level of this sub-level").
 - A `Pose3d` projects plot coordinates to the logical (rendered/physical) location.
 
-So a player standing in the world and a redstone link on a nearby ship **are in the same
+So a player standing **on land** and a redstone link on a moving ship **are in the same
 `Level`** but in different coordinate spaces. `player.distanceToSqr(linkPos)` then returns
 `≈ 20_000_000²` and the check fails closed: the player cannot reach a link that is visibly within
-arm's length. This is not an edge case — it is every interaction with a moving ship, and every
-interaction between two adjacent ships.
+arm's length.
+
+Standing **on** the ship is the same space as the link, so plain distance works and always has —
+which is why opening a link's GUI while aboard needed no Sable awareness and was never a
+regression. The cases that need projecting are the cross-space ones: land ↔ ship, and ship ↔
+adjacent ship.
 
 **Rule: every distance check that can compare two coordinate spaces must use
 `SableHelper.distanceSquared(...)`**, which delegates to
@@ -337,14 +339,16 @@ no-op-projection claim this rule rests on). Both no-op without the companion, so
 
 **Verified with Sable installed** (`pwsh ./scripts/fetch-test-mods.ps1`, version 1.2.2): the audit
 logged `companion API: INSTANCE=true method=true
-(INSTANCE=dev.ryanhcode.sable.ActiveSableCompanion)` and all 49 gametests passed, so the
+(INSTANCE=dev.ryanhcode.sable.ActiveSableCompanion)` and all 52 gametests passed, so the
 `volatile`-published path now measures through the real projection in ordinary world play instead
 of being reasoned about.
 
-**Sable 2.x will not load here.** It declares `neoforge [21.1.228,)` and the pin is 21.1.219 — FML
-refuses it at load time (`Missing or unsupported mandatory dependencies`), the same failure shape as
-Create's own floor. Do not "just get the latest": the script pins 1.2.2, which accepts 21.1.219 and
-bundles the same sable-companion 1.6.0.
+**Sable 2.x will not load in the dev environment.** It declares `neoforge [21.1.228,)` and the pin
+is 21.1.219 — FML refuses it at load time (`Missing or unsupported mandatory dependencies`), the
+same failure shape as Create's own floor. Do not "just get the latest": the script pins 1.2.2,
+which accepts 21.1.219 and bundles the same sable-companion 1.6.0. The **manual test server** runs
+NeoForge 21.1.268 and therefore Sable 2.0.6, the version the client has — see
+[`TEST-PROCEDURE.md`](docs/TEST-PROCEDURE.md) prerequisites.
 
 TestProcedure M1–M4 remain the only proof that a link on a ship is reachable at all — constructing
 a sublevel needs Sable's own construction path and a physics tick, which a gametest does not have.
@@ -450,9 +454,10 @@ only acceptable for the expected "optional mod is not installed" case. Never use
 - [`docs/COMPAT-VERSIONS.md`](docs/COMPAT-VERSIONS.md) — which upstream build each optional
   integration's code targets, how that was determined, and where to start diffing when it updates.
 
-**This file is itself under audit.** The rules in *Hard invariants*, *Reflection policy* and
-*Failure handling* are hypotheses pending roadmap Phase 0.5. Closing an `AUD-*` item means
-editing this file — promoting the rule with the evidence that backs it, or deleting it.
+**This file is itself under audit, and Phase 0.5 is closed.** Every rule in *Hard invariants*,
+*Reflection policy* and *Failure handling* now carries its evidence and the check that keeps it
+honest. Closing an `AUD-*` item meant editing this file — promoting the rule with the evidence, or
+deleting it. Hold any new rule to the same bar.
 
 When you complete roadmap work:
 

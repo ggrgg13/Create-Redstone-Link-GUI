@@ -1016,10 +1016,13 @@ PayloadGuards method`. The failure names the file and the rule, as intended.
 - [x] **Status** — done (1.21.1-1.9.3)
 
 **Problem.** AGENTS.md *Sublevels (Sable)* documents that sublevel contents live ~20.5M blocks
-out in the parent `ServerLevel`, so a vanilla `player.distanceToSqr(linkPos)` fails closed for
-every interaction with a moving ship. Four player↔block / block↔block checks are still vanilla
-(the two gauge↔target checks stay vanilla on purpose — a gauge cannot leave its sublevel, and
-Create's own `FactoryPanelBehaviour` is unpatched by Sable too).
+out in the parent `ServerLevel`, so a vanilla `player.distanceToSqr(linkPos)` fails closed
+**whenever the two operands are in different spaces** — a player on land reaching a link on a
+ship, or two adjacent ships. Standing *on* the ship is one space and always worked, so this is
+not a regression from earlier releases; it is the cross-space half that was missing. Four
+player↔block / block↔block checks are still vanilla (the two gauge↔target checks stay vanilla on
+purpose — a gauge cannot leave its sublevel, and Create's own `FactoryPanelBehaviour` is
+unpatched by Sable too).
 
 **Change.**
 
@@ -1079,8 +1082,9 @@ failure shape as Create's floor. 1.2.2 is the newest 1.21.1 build that accepts 2
 the identical `sable-companion 1.6.0`, so the audited API is unchanged. See the Decision log.
 
 **Still manual.** `SableAuditGameTests` cannot build a sublevel — that needs Sable's construction
-path and a physics tick — so M1–M4 remain the only evidence that a link on a ship is actually
-reachable.
+path and a physics tick — so M1–M4 remain the only evidence for the **cross-space** cases (land ↔
+ship, ship ↔ ship). Standing on the ship was never in question: both operands share one space
+there, which is why it worked before this item.
 
 ---
 

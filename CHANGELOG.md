@@ -5,28 +5,22 @@
 ## Features
 
 - Claim and protection mods now apply: opening the link GUI, setting frequencies, toggling a mode and relocating a link all ask the same break/place events those mods cancel, and are refused where they object
-- The symbol picker is Frequency Create's own menu again, so it shows every tier (brass, andesite, copper, creative), the Math category, and any symbol they add — no mod update needed when they rename or add one
-- Links on a Create: Aeronautics ship, and on another ship next to you, can now be reached and opened — the reach, move and menu checks measure in logical space instead of the ship's plot offset
 
 ## Bug fixes
 
+- The symbol picker now intercepts Frequency Create's own menu instead of carrying a copy of it, so its tiers, categories and symbol list follow upstream in the GUI, JEI and EMI; it needs Frequency Create 0.2.1, and any other version does nothing and logs why
 - Presets now sync from the server to your client: Copy immediately enables Paste on that row, and presets show up when you reopen the link GUI
 - Spectators and adventure-mode players can no longer set frequencies, toggle link modes, move links or write presets
-- The symbol picker no longer goes stale when Frequency Create renames its items — it was frozen at v0.1.5 and broke when v0.1.6 tiered them
-- Symbol items from every tier are listed in JEI and EMI again
 - Fix the S/R toggle showing a mode the server refused (spectators and adventure-mode players)
 - Fix creative middle-click cloning a phantom frequency item onto the cursor
 - Fix an out-of-range preset slot index overwriting a preset's second frequency
 - Moving a gauge-attached block to a different surface is now refused instead of throwing
-- The symbol picker now closes as soon as a symbol is picked, and sends one reopen request rather than two
 - The link GUI now closes when you walk away from the block, instead of staying clickable from anywhere
 - The preset panel no longer hangs off the left edge of a narrow window at GUI scale 1
 - The Vector Thruster frequency screen has a Chinese title instead of a raw translation key
 
 ## Behavior changes
 
-- The symbol picker shows one tier at a time: the symbol in your hand, else the slot's current symbol, else brass
-- Frequency Create 0.2.1 is what the picker supports; on any other version the click does nothing and the log names both versions
 - Setting `moveRange` to 0 still disables relocating links entirely, as a blunt server-wide opt-out
 - Rate-limit preset slot updates so a client in a loop can't keep the server busy
 - Raise the required NeoForge version to 21.1.219 (Create 6.0.10-280 requires it)
