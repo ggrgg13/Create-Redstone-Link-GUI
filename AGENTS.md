@@ -159,6 +159,12 @@ clone makes you write code against a signature that no longer exists), and a rep
 not in `_references/` will tempt you into guessing its API. Add it to the script and the doc
 instead.
 
+**`docs/COMPAT-VERSIONS.md` records which upstream build each optional integration targets**, with
+the evidence for that claim. A clone commit is not the same thing: the clone can be older than the
+jar that was tested. When an optional mod updates, diff against the version recorded there, and
+update the row in the same commit as the code — that record is what turns "the compat broke, where
+do I start?" into a named diff. Leaving a row stale is worse than having no row.
+
 ## Version matrix
 
 | Component | Version | Source of truth |
@@ -428,6 +434,8 @@ only acceptable for the expected "optional mod is not installed" case. Never use
 - [`docs/COMPATIBILITY.md`](docs/COMPATIBILITY.md) — why each optional-integration bridge looks the
   way it does, which mods are supported by the generic `LinkBehaviour` path, and what is verified
   versus assumed. Read before changing anything under `compat/` or any `*Helper`.
+- [`docs/COMPAT-VERSIONS.md`](docs/COMPAT-VERSIONS.md) — which upstream build each optional
+  integration's code targets, how that was determined, and where to start diffing when it updates.
 
 **This file is itself under audit.** The rules in *Hard invariants*, *Reflection policy* and
 *Failure handling* are hypotheses pending roadmap Phase 0.5. Closing an `AUD-*` item means

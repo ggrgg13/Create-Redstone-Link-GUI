@@ -21,6 +21,11 @@ both setup scripts, never hard-coded.
 
 Setup is one command — see [Fetching the sources](#fetching-the-sources).
 
+**These commits are what is cloned, not necessarily what the code targets.** The version each
+integration's code was written against — and the evidence for it — is recorded in
+[`COMPAT-VERSIONS.md`](COMPAT-VERSIONS.md); the two can differ (a clone can be older than the jar
+that was actually tested).
+
 ## Index
 
 Legend: **Required** = a hard dependency of this mod · **Optional** = integrated when present at

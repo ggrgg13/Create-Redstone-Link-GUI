@@ -15,6 +15,7 @@ history of a decision stays readable.
 | [`../AGENTS.md`](../AGENTS.md) | Repo conventions for contributors and automated agents: build commands, architecture map, invariants. |
 | [`TEST-PROCEDURE.md`](TEST-PROCEDURE.md) | Manual verification procedure, with a roadmap-to-section coverage table. |
 | [`COMPATIBILITY.md`](COMPATIBILITY.md) | Why each optional-integration bridge looks the way it does, what is verified, and what is not. Read before touching `compat/` or any `*Helper`. |
+| [`COMPAT-VERSIONS.md`](COMPAT-VERSIONS.md) | Which upstream build each optional integration's code targets, how that was determined, and where to start diffing when that mod updates. |
 
 ## How to use the roadmap
 

@@ -3,8 +3,13 @@ package com.ggrgg.createredstonelinkgui.common.frequency;
 import java.util.List;
 
 /**
- * The Frequency Create symbol item names, in the order that mod's own symbol menu uses
- * ({@code maze.frequency.init.FrequencyModItems.SYMBOL_NAMES}).
+ * The Frequency Create symbol item names, in the order that mod's own symbol menu used.
+ *
+ * <p><b>Targets Frequency Create v0.1.5</b> ({@code 29bbc50}) and nothing newer — this list is
+ * byte-identical to that tag's {@code FrequencyModItems.SYMBOL_NAMES}. v0.1.6 tiered every symbol
+ * ({@code symbol_a} became {@code brass_symbol_a}, with andesite, copper and creative families),
+ * so this is a record of the old scheme, not a live mirror of upstream. See
+ * {@code docs/COMPAT-VERSIONS.md}.
  *
  * <p>Single source of truth: the symbol picker and both the JEI and EMI plugins read from here.
  * They previously each carried their own copy of this 69-entry list, which is exactly the sort of

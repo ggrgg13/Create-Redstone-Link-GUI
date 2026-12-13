@@ -3,6 +3,10 @@
 Why the optional-integration code looks the way it does, and how much of it is actually
 verified. Read this before changing anything under `compat/` or any `*Helper`.
 
+**Which upstream version each bridge targets** is recorded in
+[`COMPAT-VERSIONS.md`](COMPAT-VERSIONS.md). Check it before diagnosing a broken integration: it
+says what the code assumed and where to start the diff.
+
 Two rules from AGENTS.md apply throughout: optional-mod failures must be **observable**
 (debug on absent, warn-once on broken), and probes must be `synchronized`.
 
@@ -43,6 +47,10 @@ behaviour, it already works. Only reach for a new bridge when X has its own beha
 | **Create: Propulsion Simulated** | `Class.forName(...VectorRedstoneLinkBehaviour)` | reflective | four separate `BehaviourType`s (`WEST/EAST/DOWN/UP`), one per thruster face, keyed by a side string | vector-thruster frequencies off |
 | **TinyCreate + Tiny Redstone** | `Class.forName("com.dfined.minecraft.create.TinyRedstoneLink")` | **field-only** reflection | touching that class's method table loads `PoseStack`, which throws on a dedicated server (AUD-01) | tiny-link support off |
 | **Frequency Create** | registry scan for namespace `frequency` | no bridge at all | symbols are ordinary items; the picker reads `BuiltInRegistries.ITEM` | picker lists nothing |
+
+Target versions for every row above: [`COMPAT-VERSIONS.md`](COMPAT-VERSIONS.md). The Frequency Create
+row is currently **stale** — the picker mirrors v0.1.5, and v0.1.6 replaced the flat `symbol_*`
+items with tiered `brass_/andesite_/copper_/creative_symbol_*` families.
 | **Sable + sable-companion** | `Class.forName("dev.ryanhcode.sable.companion.SableCompanion")` | reflective, `INSTANCE` | companion library is the authors' supported API; no maven coordinate here | distance falls back to Euclidean |
 | **JEI / EMI** | plugin loader | `compileOnly`, typed | the host gates loading, so reflective bridging is unnecessary | no ghost-drag |
 
