@@ -2,13 +2,13 @@
 
 # 1.21.1-1.9.3
 
-## Features
+### A lot of bugfixes! Back with more experience and better AI tools
 
-- Claim and protection mods now apply: opening the link GUI, setting frequencies, toggling a mode and relocating a link all ask the same break/place events those mods cancel, and are refused where they object
+- New feature: Setting `moveRange` to 0 in config disables relocating links entirely
 
-## Bug fixes
-
-- The symbol picker now intercepts Frequency Create's own menu instead of carrying a copy of it, so its tiers, categories and symbol list follow upstream in the GUI, JEI and EMI; it needs Frequency Create 0.2.1, and any other version does nothing and logs why
+- Raise the required NeoForge version to 21.1.219 (Create 6.0.10-280 requires it)
+- Claim and protection mods should now apply: opening the link GUI, setting frequencies, toggling a mode and relocating a link all ask the same break/place events those mods cancel, and are refused where they object
+- Frequency Create compat: Symbol picker now intercepts Frequency Create's own menu instead of carrying a copy of it, so its tiers, categories and symbol list follow upstream in the GUI, JEI and EMI; it needs Frequency Create 0.2.1 exactly — other versions leave the picker off and log why
 - Presets now sync from the server to your client: Copy immediately enables Paste on that row, and presets show up when you reopen the link GUI
 - Spectators and adventure-mode players can no longer set frequencies, toggle link modes, move links or write presets
 - Fix the S/R toggle showing a mode the server refused (spectators and adventure-mode players)
@@ -18,12 +18,7 @@
 - The link GUI now closes when you walk away from the block, instead of staying clickable from anywhere
 - The preset panel no longer hangs off the left edge of a narrow window at GUI scale 1
 - The Vector Thruster frequency screen has a Chinese title instead of a raw translation key
-
-## Behavior changes
-
-- Setting `moveRange` to 0 still disables relocating links entirely, as a blunt server-wide opt-out
 - Rate-limit preset slot updates so a client in a loop can't keep the server busy
-- Raise the required NeoForge version to 21.1.219 (Create 6.0.10-280 requires it)
 
 # 1.21.1-1.9.2
 
