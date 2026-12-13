@@ -16,7 +16,8 @@ tracker** — tick items as they land, per the rules in [`README.md`](README.md)
 | 2 | Consolidation & cleanup | 7 | 7 | **Done** |
 | 3 | Test coverage | 7 | 7 | **Done** |
 | 4 | Release & ecosystem | 5 | 5 | **Done** |
-| — | **Total** | **34** | **34** | |
+| 5 | Upstream compatibility | 1 | 0 | **Planned — CMP-01** |
+| — | **Total** | **35** | **34** | |
 
 Effort: **S** ≤ 1 h · **M** ≈ half day · **L** ≥ 1 day.
 
@@ -1245,6 +1246,97 @@ which had reproduced the removed strings); `build` and `runGameTestServer` clean
 
 ---
 
+## Phase 5 — Upstream compatibility
+
+Keeping up with optional mods we integrate but do not control. The version record that makes this
+tractable is [`COMPAT-VERSIONS.md`](COMPAT-VERSIONS.md).
+
+### CMP-01 · Frequency Create 0.2.1 compat through its own menu — **M**
+
+- [ ] **Status** — todo
+
+**Problem.** The Frequency Create compat re-implements that mod's symbol picker: `SymbolPickerScreen`
+is 410 lines of copied layout constants, atlas UVs and a 73-entry symbol list, all frozen at
+**v0.1.5**. v0.1.6 tiered every symbol item (`symbol_a` → `brass_symbol_a`, plus andesite, copper
+and creative families), added a fourth category and switched to per-tier atlases, so the copy has
+been wrong since 2026-07-15 — through 0.1.6, 0.1.6a, 0.2.0 and 0.2.1. `FrequencyItemHelper`
+detects `symbol_*` ids, which no longer exist as canonical names, so middle-clicking a real symbol
+does nothing at all.
+
+The copy existed for a reason worth recording: their `SymbolSwapMenu#swapSymbol` writes
+`player.getInventory().setItem(heldSlot, newSymbol)` — it can only replace the symbol item in the
+player's inventory slot, and the menu is opened from `Item#use` with that slot. Our frequency slots
+are menu state, not inventory, so their menu genuinely could not write them.
+
+**Change.** Use their menu, and route the pick into the link. Their packet handler dispatches
+virtually (`if (containerMenu instanceof SymbolSwapMenu menu) menu.swapSymbol(index)`), so a
+subclass overriding `swapSymbol` is called by their own packet, while `ServerPlayer#openMenu` with
+a `SimpleMenuProvider` returns our subclass instance whose `getType()` is still *their* `MenuType` —
+so the client opens *their* screen, with their layout, categories and symbol lists.
+
+1. `build.gradle`: Modrinth maven (`https://api.modrinth.com/maven`, scoped to `maven.modrinth`),
+   `compileOnly` + `testCompileOnly` on `frequency-create:0.2.1`. Cached by Gradle, resolved once
+   per machine, no vendored jar and no CI step. **Not** `localRuntime`: that would put their mod in
+   CI's gametest set, and their `VersionChecker` performs an HTTP call at startup.
+2. `FrequencyItemHelper` → `item instanceof ISymbolItem` (their marker interface, covers liquid
+   symbols). Symbol lists come from `FrequencyModItems.getAll*SymbolStacks()`. Delete
+   `SymbolPickerScreen` and the copied `FrequencySymbols` list.
+3. `LinkSymbolSwapMenu extends SymbolSwapMenu`: `swapSymbol` → `PayloadGuards` → apply to the link,
+   mark dirty, block update. Never touches the inventory; never calls `super` (slot `-1` would
+   throw in `Inventory#setItem`).
+4. New C2S `OpenSymbolPickerPayload(pos, slot, tier)`; tier defaults to the current symbol's tier,
+   else the symbol in the player's hand, else brass. `mod_version` bump (new payload).
+5. Client: `ScreenEvent.Closing` on their symbol screen reopens our menu. Verified mechanism:
+   their `onClose()` → `Minecraft.popGuiLayer()` → `ClientHooks.popGuiLayer` → with an empty layer
+   stack, `setScreen(null)` → `Closing` fires. The client owns the reopen; the server must not also
+   reopen, or a pick opens the menu twice.
+
+**Compatibility contract — the worst case is a menu that does not open.** We must never crash on a
+version we did not build against, so nothing of theirs is touched unless the version gate passes:
+
+| Situation | Result |
+|---|---|
+| Frequency Create absent | Middle-click does nothing; one DEBUG line |
+| Present, version ≠ supported | Middle-click does nothing; one WARN naming our supported version and theirs |
+| Version matches, class or member missing (a fork) | Feature disabled; one WARN naming the member |
+| Their menu refuses to open | Nothing opens; the click is swallowed |
+| Their screen throws | Their screen, their exception — we contribute only the menu subclass |
+| Any `LinkageError` (`NoClassDefFoundError`, `NoSuchMethodError`) | Caught as `Throwable` at every entry point, feature disabled for the session, one WARN |
+
+Three rules make that table true rather than aspirational:
+
+- **The version gate runs before any of their classes load.** Detection, menu opening, JEI/EMI
+  lists and the client listener are all behind it; a disabled session never resolves their types.
+- **Probes are strings, not `instanceof`.** The client identifies their screen by class *name*;
+  `instanceof` against a moved class is exactly the `NoClassDefFoundError` this must avoid.
+- **`catch (Throwable)`, not `catch (Exception)`.** `LinkageError` is an `Error`; an API drift is
+  precisely what it signals. Catching it once and disabling is the whole point.
+
+Plus one self-check: after loading the subclass, assert
+`LinkSymbolSwapMenu.class.getMethod("swapSymbol", int.class).getDeclaringClass()` is our class
+before opening anything. If their signature drifted, the override would silently not bind and their
+`super` would run with slot `-1` — an `IndexOutOfBoundsException` on the server thread, which is the
+one crash this design could otherwise still produce.
+
+**Acceptance.**
+
+- With Frequency Create 0.2.1 installed, middle-clicking a frequency slot opens *their* picker; a
+  pick sets the link's frequency and reopens our GUI; Escape also reopens it.
+- `FrequencySymbolGameTests` (no-ops when absent, CI stays green): `ISymbolItem` detection per tier
+  and a vanilla negative; `getAll*SymbolStacks()` non-empty; `swapSymbol` applies the picked stack to
+  a real `LinkBehaviour`; spectator and out-of-reach are refused.
+- `isSupportedVersion` is a pure function with unit tests: `0.2.1` true, `0.1.5` / `0.2.2` /
+  garbage false. Falsify by widening the gate — the negative tests go red.
+- Manual: with 0.1.5 in `run/mods`, middle-click does nothing and the log names both versions.
+  **No crash, no disconnect, no half-open screen.**
+- `./gradlew build` and `runGameTestServer` green with and without the mod installed.
+
+**Risks recorded.** Their constructor is now a compile-time contract: a change there fails our
+build at the next pin bump instead of degrading at runtime, which is the outcome we want and the
+reason `COMPAT-VERSIONS.md` exists. The screen itself stays manual — no automated tier renders.
+
+---
+
 ## Decision log
 
 | ID | Decision | Rationale |
@@ -1281,11 +1373,11 @@ which had reproduced the removed strings); `build` and `runGameTestServer` clean
 | — | A scripted client harness (TST-04) was not built; the click arithmetic was extracted and unit-tested instead | Its acceptance needs a GPU client and a committed harness world, and it is explicitly not a CI gate — it could be written here but never verified, and unverified test infrastructure is trusted test infrastructure. The failure mode a GUI mod actually has is wrong hit-testing arithmetic, which needs no window: `common.gui.LinkScreenGeometry` owns it, both screens delegate to it, and 10 unit tests assert every boundary from both sides. |
 | — | Manual preset sync kept despite `AttachmentType.sync` existing (AUD-05, REF-10) | Adopting the built-in means copy-on-write across every call site plus a client to verify the flush semantics — the same wall TST-04 hit. The manual sync is gametested end to end and BUG-01 is covered; trading tested code for untested code to save a few lines is the wrong direction. Recorded as accepted debt rather than silent debt. |
 | — | The Move-less overlay is a generated texture variant, not a runtime fill (REL-04) | The glyph occupied exactly the 18x18 rect the fill covered, so the variant is pixel-identical (verified: 0 pixels changed outside the rect) and 1.2 KB instead of 3.7 KB. Drawing a rectangle over UI artwork is a symptom, not a fix. |
-
 | — | SEC-02's config flag was replaced by real protection-mod vetoes (1.21.1-1.9.3) | The original reasoning — that posting `BreakEvent` would drive drops, stats and neighbour updates — was wrong: those come from `Level#destroyBlock`, not from the event, whose listeners can only veto. Create itself posts `BreakEvent` as a permission probe (`IWrenchable`, `FactoryPanelBlock`), and `ServerLevel#mayInteract` covers only spawn protection and the world border, so `canEdit` never covered claim mods. `moveRange = 0` stays as a blunt opt-out. |
 | — | `PlayerInteractEvent.RightClickBlock` is never posted as a permission probe | Create's own handlers act on it — `WrenchEventHandler` rotates a block for a held wrench, `ClipboardValueSettingsHandler` copies settings — so a speculative post performs the interaction instead of asking about it. `BreakEvent` and `EntityPlaceEvent` are safe because listeners only veto. |
 | — | `README.md` is the maintainer's file; agents may not edit it | It is the public storefront, written in the maintainer's voice. Other files must not point at README sections either — a changelog line once said 'see the README' for a section the maintainer then deleted. |
 | — | Optional test mods are downloaded by `scripts/fetch-test-mods.*`, pinned to Sable 1.2.2 | Sable 2.x declares `neoforge [21.1.228,)` and FML refuses to load it against the `neo_version` pin (21.1.219), so the audit could not run at all with the newest build. 1.2.2 is the newest 1.21.1 build that accepts 21.1.219 and bundles the identical `sable-companion 1.6.0`, so the API under audit is the same. Raising the pin just to run the newest Sable would raise this mod's published minimum NeoForge version for every user — a real compatibility cost for a test — so the pin stays and the test mod is versioned instead. |
+| — | An unsupported optional-mod version disables its feature instead of attempting it (CMP-01) | A minor compat must not be able to crash the game: a moved class throws `NoClassDefFoundError`, a changed signature throws `NoSuchMethodError`, and both are `LinkageError`s that `catch (Exception)` does not see. The version gate runs before any of that mod's classes are loaded, probes use class-name strings rather than `instanceof`, and every entry point catches `Throwable` and disables for the session. The accepted worst case is "the menu does not open, with one WARN naming both versions" — losing a convenience is recoverable, a crash in a GUI mod is not. |
 ## Open questions
 
 1. Does the preset panel bug reproduce on a dev client as described, or is there a sync path
